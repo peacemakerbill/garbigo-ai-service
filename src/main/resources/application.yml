@@ -81,4 +81,4 @@ garbigo:
 
 logging:
   level:
-    com.garbigo.ai: INFO
+    "[com.garbigo.ai]": INFO
