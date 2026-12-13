@@ -24,6 +24,8 @@ public class AnthropicClient implements LlmClient {
 
     private final AiProperties.Llm config;
     private final RestClient client;
+    /** Set once the API refuses the temperature field, so later calls stop sending it. */
+    private volatile boolean temperatureRejected;
 
     public AnthropicClient(AiProperties.Llm config) {
         this.config = config;
@@ -58,7 +60,9 @@ public class AnthropicClient implements LlmClient {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", config.model());
         body.put("max_tokens", config.maxTokens());
-        body.put("temperature", config.temperature());
+        if (config.sendsTemperature() && !temperatureRejected) {
+            body.put("temperature", config.temperature());
+        }
         body.put("system", List.of(Map.of(
                 "type", "text", "text", system, "cache_control", Map.of("type", "ephemeral"))));
 
@@ -76,23 +80,7 @@ public class AnthropicClient implements LlmClient {
             body.put("tools", withCache);
         }
 
-        String raw;
-        try {
-            raw = client.post().uri("/v1/messages")
-                    .header("x-api-key", config.apiKey())
-                    .header("anthropic-version", "2023-06-01")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Json.write(body))
-                    .retrieve()
-                    .body(String.class);
-        } catch (RestClientResponseException e) {
-            int status = e.getStatusCode().value();
-            log.warn("Anthropic answered {}: {}", status, shorten(e.getResponseBodyAsString()));
-            throw new LlmException(friendly(status), status);
-        } catch (ResourceAccessException e) {
-            log.warn("Anthropic could not be reached: {}", e.getClass().getSimpleName());
-            throw new LlmException("The assistant could not reach its model. Please try again in a moment.", 503);
-        }
+        String raw = send(body);
 
         Map<String, Object> answer = Json.map(raw);
         List<Map<String, Object>> content = new ArrayList<>();
@@ -112,6 +100,38 @@ public class AnthropicClient implements LlmClient {
             out = number(usage.get("output_tokens"));
         }
         return new LlmResult(content, stop, in, out);
+    }
+
+    /** Posts the request. If the API refuses the temperature field it is dropped and the call is repeated once. */
+    private String send(Map<String, Object> body) {
+        try {
+            return client.post().uri("/v1/messages")
+                    .header("x-api-key", config.apiKey())
+                    .header("anthropic-version", "2023-06-01")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Json.write(body))
+                    .retrieve()
+                    .body(String.class);
+        } catch (RestClientResponseException e) {
+            int status = e.getStatusCode().value();
+            String detail = e.getResponseBodyAsString();
+            if (status == 400 && body.containsKey("temperature") && mentionsTemperature(detail)) {
+                temperatureRejected = true;
+                body.remove("temperature");
+                log.warn("Model {} does not accept temperature. Retrying without it. Leave AI_TEMPERATURE empty to stop sending it.",
+                        config.model());
+                return send(body);
+            }
+            log.warn("Anthropic answered {}: {}", status, shorten(detail));
+            throw new LlmException(friendly(status), status);
+        } catch (ResourceAccessException e) {
+            log.warn("Anthropic could not be reached: {}", e.getClass().getSimpleName());
+            throw new LlmException("The assistant could not reach its model. Please try again in a moment.", 503);
+        }
+    }
+
+    static boolean mentionsTemperature(String text) {
+        return text != null && text.toLowerCase(java.util.Locale.ROOT).contains("temperature");
     }
 
     static String friendly(int status) {

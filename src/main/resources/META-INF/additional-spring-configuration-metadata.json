@@ -44,8 +44,7 @@
     {
       "name": "garbigo.ai.llm.temperature",
       "type": "java.lang.Double",
-      "description": "How much the model varies its wording, from 0 (steady) upward. Set with AI_TEMPERATURE.",
-      "defaultValue": 0.2
+      "description": "Sampling temperature. Empty by default, which means it is not sent, because some models (claude-sonnet-5-5) reject it. Set with AI_TEMPERATURE."
     },
     {
       "name": "garbigo.ai.llm.timeout-seconds",

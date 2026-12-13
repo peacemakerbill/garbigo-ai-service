@@ -72,7 +72,9 @@ public class OpenAiCompatibleClient implements LlmClient {
         body.put("model", config.model());
         body.put("messages", wire);
         body.put("max_tokens", config.maxTokens());
-        body.put("temperature", config.temperature());
+        if (config.sendsTemperature()) {
+            body.put("temperature", config.temperature());
+        }
         if (tools != null && !tools.isEmpty()) {
             List<Map<String, Object>> defs = new ArrayList<>();
             for (Map<String, Object> t : tools) {

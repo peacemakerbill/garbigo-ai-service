@@ -43,7 +43,8 @@ garbigo:
       # Leave empty for the provider default. Needed for Gemini, Groq, OpenRouter and Ollama.
       base-url: ${AI_BASE_URL:}
       max-tokens: ${AI_MAX_TOKENS:1800}
-      temperature: ${AI_TEMPERATURE:0.2}
+      # Empty means the field is not sent. Some models (claude-sonnet-5-5) reject it. Set a number only for models that accept it.
+      temperature: ${AI_TEMPERATURE:}
       timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
 
     services:

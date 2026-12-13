@@ -429,8 +429,10 @@ Everything is an environment variable (or a line in `.env`). The template is [`.
 | `AI_CONSOLE_ENABLED` | `true` | The page at `/console`. Set `false` in production |
 | `AI_CONSOLE_CONNECT_SRC` | `http://localhost:* http://127.0.0.1:*` | Extra addresses the console may call |
 
-More dials (`AI_MAX_TOKENS`, `AI_TEMPERATURE`, `AI_TIMEOUT_SECONDS`, `AI_HISTORY_MESSAGES`, `AI_MAX_TOOL_RESULT_CHARS`,
+More dials (`AI_MAX_TOKENS`, `AI_TIMEOUT_SECONDS`, `AI_HISTORY_MESSAGES`, `AI_MAX_TOOL_RESULT_CHARS`,
 `AI_SERVICE_TIMEOUT_SECONDS`) are in `application.yml`.
+
+`AI_TEMPERATURE` is empty by default and the field is then not sent to the model, because some models (claude-sonnet-5-5 among them) reject it. Set a number only for a model that accepts it.
 
 ### Choosing the model
 

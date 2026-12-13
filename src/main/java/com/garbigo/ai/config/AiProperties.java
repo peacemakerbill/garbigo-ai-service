@@ -24,11 +24,19 @@ public record AiProperties(
             @DefaultValue("claude-sonnet-5-5") String model,
             @DefaultValue("") String baseUrl,
             @DefaultValue("1800") int maxTokens,
-            @DefaultValue("0.2") double temperature,
+            Double temperature,
             @DefaultValue("60") int timeoutSeconds) {
 
         public boolean configured() {
             return apiKey != null && !apiKey.isBlank();
+        }
+
+        /**
+         * Temperature is optional. It is sent only when AI_TEMPERATURE is set, because some models
+         * (claude-sonnet-5-5 among them) refuse the field altogether.
+         */
+        public boolean sendsTemperature() {
+            return temperature != null && temperature >= 0 && !temperature.isNaN();
         }
     }
 
