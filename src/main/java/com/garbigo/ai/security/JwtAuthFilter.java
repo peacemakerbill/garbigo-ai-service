@@ -1,6 +1,7 @@
 package com.garbigo.ai.security;
 
-import com.garbigo.ai.config.Json;
+import com.garbigo.ai.exception.SessionRejectedException;
+import com.garbigo.ai.util.Json;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -40,7 +41,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
         return "OPTIONS".equalsIgnoreCase(request.getMethod())
-                || path.equals("/health") || path.equals("/");
+                || path.equals("/health") || path.equals("/") || path.equals("/console")
+                || path.startsWith("/console/");
     }
 
     @Override

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Garbigo AI Console</title>
+  <link rel="icon" type="image/svg+xml" href="/console/logo.svg">
+  <link rel="stylesheet" href="/console/console.css">
+</head>
+<body>
+  <header class="top">
+    <img class="logo" src="/console/logo.svg" alt="" width="34" height="34">
+    <div class="titles">
+      <h1>Garbigo AI Console</h1>
+      <p>A small stand in for the app, to try the assistant against your running services</p>
+    </div>
+    <span id="who" class="pill hidden"></span>
+    <button id="themeBtn" class="icon-btn" type="button" title="Switch light and dark" aria-label="Switch light and dark">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <button id="panelBtn" class="icon-btn only-narrow" type="button" title="Show the side panel" aria-label="Show the side panel">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+  </header>
+
+  <main class="layout">
+    <aside id="left" class="side left">
+      <section class="card" id="connectCard">
+        <h2>Connection</h2>
+        <label>AI service<input id="aiUrl" type="url" autocomplete="off" spellcheck="false"></label>
+        <label>Auth service<input id="authUrl" type="url" value="http://localhost:8080" autocomplete="off" spellcheck="false"></label>
+        <div class="tabs small" role="tablist">
+          <button class="tab on" type="button" data-mode="login" role="tab">Sign in</button>
+          <button class="tab" type="button" data-mode="token" role="tab">Use a token</button>
+        </div>
+        <form id="loginForm" autocomplete="off">
+          <label>Email<input id="email" type="email" autocomplete="username" spellcheck="false"></label>
+          <label>Password<input id="password" type="password" autocomplete="current-password"></label>
+          <button class="btn primary wide" type="submit" id="loginBtn">Sign in</button>
+        </form>
+        <form id="tokenForm" class="hidden" autocomplete="off">
+          <label>Bearer token<textarea id="tokenInput" rows="3" spellcheck="false" placeholder="Paste a token from auth-service"></textarea></label>
+          <button class="btn primary wide" type="submit">Connect</button>
+        </form>
+        <p id="connectMsg" class="note"></p>
+        <button id="signOut" class="btn wide hidden" type="button">Sign out</button>
+        <p class="fine">The token stays in this tab only and is gone when you close it.</p>
+      </section>
+
+      <section class="card grow" id="historyCard">
+        <div class="row between">
+          <h2>Earlier chats</h2>
+          <button id="clearAll" class="link danger" type="button">Delete all</button>
+        </div>
+        <ul id="chatList" class="list"></ul>
+        <p id="chatEmpty" class="note">Sign in to see your chats.</p>
+      </section>
+    </aside>
+
+    <section class="chat">
+      <div class="chat-head">
+        <div>
+          <strong id="chatTitle">New chat</strong>
+          <span id="chatSub" class="muted">Ask for anything your account can do</span>
+        </div>
+        <button id="newChat" class="btn" type="button">New chat</button>
+      </div>
+      <div id="feed" class="feed" aria-live="polite">
+        <div id="welcome" class="welcome">
+          <img src="/console/logo.svg" alt="" width="64" height="64">
+          <h2 id="hello">How can I help?</h2>
+          <p>Sign in on the left, then ask in your own words. I look things up at once and ask for your yes before I change anything.</p>
+          <div id="chips" class="chips"></div>
+        </div>
+      </div>
+      <form id="composer" class="composer" autocomplete="off">
+        <textarea id="box" rows="1" maxlength="2000" placeholder="Ask Garbigo AI" disabled></textarea>
+        <button id="send" class="btn primary" type="submit" disabled>Send</button>
+      </form>
+    </section>
+
+    <aside id="right" class="side right">
+      <div class="tabs" role="tablist">
+        <button class="tab on" type="button" data-pane="calls" role="tab">Calls</button>
+        <button class="tab" type="button" data-pane="abilities" role="tab">Abilities</button>
+        <button class="tab hidden" type="button" data-pane="admin" id="adminTab" role="tab">Audit</button>
+      </div>
+      <div id="calls" class="pane on">
+        <div class="row between"><span class="muted">Every request this page makes</span><button id="clearCalls" class="link" type="button">Clear</button></div>
+        <ul id="callList" class="calls"></ul>
+        <p id="callEmpty" class="note">Nothing yet.</p>
+      </div>
+      <div id="abilities" class="pane">
+        <input id="toolFilter" type="search" placeholder="Filter abilities" spellcheck="false">
+        <div id="toolList"></div>
+        <p id="toolEmpty" class="note">Sign in to see what the assistant may do for you.</p>
+      </div>
+      <div id="admin" class="pane">
+        <div class="row between"><span class="muted">Administrators only</span><button id="loadAudit" class="link" type="button">Refresh</button></div>
+        <div id="auditSummary" class="summary"></div>
+        <ul id="auditList" class="calls"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script src="/console/console.js"></script>
+</body>
+</html>

@@ -1,7 +1,8 @@
 package com.garbigo.ai.security;
 
 import com.garbigo.ai.config.AiProperties;
-import com.garbigo.ai.config.Json;
+import com.garbigo.ai.exception.SessionRejectedException;
+import com.garbigo.ai.util.Json;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;

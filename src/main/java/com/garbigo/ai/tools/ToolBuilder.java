@@ -1,5 +1,9 @@
 package com.garbigo.ai.tools;
 
+import com.garbigo.ai.constant.Roles;
+import com.garbigo.ai.enums.Risk;
+import com.garbigo.ai.enums.Target;
+
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Map;

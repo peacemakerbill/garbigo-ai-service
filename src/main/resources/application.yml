@@ -70,6 +70,12 @@ garbigo:
       money-tools-enabled: ${AI_MONEY_TOOLS_ENABLED:true}
       default-timezone: ${AI_DEFAULT_TIMEZONE:Africa/Nairobi}
 
+    console:
+      # The test page at /console, a small stand in for the app. Set false in production.
+      enabled: ${AI_CONSOLE_ENABLED:true}
+      # Which addresses the page may call, besides this service. Space separated, for example your auth-service address.
+      connect-src: ${AI_CONSOLE_CONNECT_SRC:http://localhost:* http://127.0.0.1:*}
+
 management:
   endpoints:
     web:

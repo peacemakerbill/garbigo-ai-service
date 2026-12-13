@@ -1,7 +1,8 @@
 package com.garbigo.ai.llm;
 
 import com.garbigo.ai.config.AiProperties;
-import com.garbigo.ai.config.Json;
+import com.garbigo.ai.exception.LlmException;
+import com.garbigo.ai.util.Json;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -53,7 +54,6 @@ public class OpenAiCompatibleClient implements LlmClient {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public LlmResult complete(String system, List<LlmMessage> messages, List<Map<String, Object>> tools) {
         if (!configured()) {
             throw new LlmException("The assistant is not set up yet. Ask an administrator to add the AI key.", 503);
@@ -141,7 +141,6 @@ public class OpenAiCompatibleClient implements LlmClient {
      * Some OpenAI compatible servers, Gemini in particular, reject schema keywords they do not know. The checks this
      * service makes itself do not depend on them, so they are removed or softened for the wire only.
      */
-    @SuppressWarnings("unchecked")
     static Object simplify(Object node) {
         if (node instanceof Map<?, ?> m) {
             Map<String, Object> out = new LinkedHashMap<>();

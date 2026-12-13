@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 400" width="1040" height="400" role="img" aria-labelledby="t d">
+  <title id="t">Life of a waiting change</title>
+  <desc id="d">A change starts as pending, moves to executing once, then ends as done, failed, cancelled or expired.</desc>
+  <style>
+    text { font-family: Inter, 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; }
+    .flow { stroke-dasharray: 7 8; animation: run 1.4s linear infinite; }
+    @keyframes run { to { stroke-dashoffset: -30; } }
+    
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <rect width="1040" height="400" rx="20" fill="#EAF1EC"/>
+<text x="520" y="38" text-anchor="middle" font-size="20" font-weight="800" fill="#0F2A22">Life of a waiting change</text>
+<g transform="translate(50 150)"><rect width="170" height="80" rx="14" fill="#B87508" stroke="#B87508"/><text x="85.0" y="38.0" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">PENDING</text><text x="85.0" y="56.0" text-anchor="middle" font-size="11.5" fill="#FFF3DC">saved, card shown</text><text x="85.0" y="71.0" text-anchor="middle" font-size="11.5" fill="#FFF3DC">expires in 5 minutes</text></g>
+<g transform="translate(370 70)"><rect width="170" height="80" rx="14" fill="#0C7A5B" stroke="#0C7A5B"/><text x="85.0" y="38.0" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">EXECUTING</text><text x="85.0" y="56.0" text-anchor="middle" font-size="11.5" fill="#E9F6EF">claimed once</text><text x="85.0" y="71.0" text-anchor="middle" font-size="11.5" fill="#E9F6EF">by its owner</text></g>
+<g transform="translate(700 40)"><rect width="150" height="70" rx="14" fill="#FBFDFC" stroke="#0C7A5B"/><text x="75.0" y="33.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0C7A5B">DONE</text><text x="75.0" y="51.0" text-anchor="middle" font-size="11.5" fill="#566D62">the service said yes</text></g>
+<g transform="translate(700 130)"><rect width="150" height="70" rx="14" fill="#FBFDFC" stroke="#C0392B"/><text x="75.0" y="33.0" text-anchor="middle" font-size="14" font-weight="700" fill="#C0392B">FAILED</text><text x="75.0" y="51.0" text-anchor="middle" font-size="11.5" fill="#566D62">the service said no</text><text x="75.0" y="66.0" text-anchor="middle" font-size="11.5" fill="#566D62">or timed out</text></g>
+<g transform="translate(370 250)"><rect width="170" height="80" rx="14" fill="#FBFDFC" stroke="#566D62"/><text x="85.0" y="38.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F2A22">CANCELLED</text><text x="85.0" y="56.0" text-anchor="middle" font-size="11.5" fill="#566D62">Not now, or a new</text><text x="85.0" y="71.0" text-anchor="middle" font-size="11.5" fill="#566D62">message arrived</text></g>
+<g transform="translate(370 340)"><rect width="170" height="50" rx="14" fill="#FBFDFC" stroke="#566D62"/><text x="85.0" y="23.0" text-anchor="middle" font-size="13" font-weight="700" fill="#0F2A22">EXPIRED</text><text x="85.0" y="41.0" text-anchor="middle" font-size="11.5" fill="#566D62">nobody answered in time</text></g>
+<path class="flow" d="M222 175 C 300 175 300 110 368 110" fill="none" stroke="#0C7A5B" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="265.9" y="132" width="60.2" height="20" rx="10" fill="#EAF1EC"/><text x="296" y="146" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0C7A5B">Confirm</text>
+<path class="flow" d="M542 100 C 620 100 620 75 698 75" fill="none" stroke="#0C7A5B" stroke-width="2.5" stroke-linecap="round"/>
+<path class="flow" d="M542 118 C 620 118 620 165 698 165" fill="none" stroke="#C0392B" stroke-width="2.5" stroke-linecap="round"/>
+<path class="flow" d="M222 205 C 300 205 300 285 368 285" fill="none" stroke="#566D62" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="269.9" y="232" width="60.2" height="20" rx="10" fill="#EAF1EC"/><text x="300" y="246" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F2A22">Decline</text>
+<path class="flow" d="M130 232 C 130 330 300 365 368 365" fill="none" stroke="#566D62" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="146.8" y="336" width="106.4" height="20" rx="10" fill="#EAF1EC"/><text x="200" y="350" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F2A22">5 minutes pass</text>
+<g transform="translate(640 250)"><rect width="360" height="130" rx="14" fill="#FBFDFC" stroke="#C6D6CC"/><text x="20" y="28" text-anchor="start" font-size="13" font-weight="800" fill="#0F2A22">Why this is safe</text>
+<text x="20" y="49" text-anchor="start" font-size="11.5" font-weight="400" fill="#566D62">The move from PENDING is one atomic database update,</text>
+<text x="20" y="70" text-anchor="start" font-size="11.5" font-weight="400" fill="#566D62">so two taps or two tabs can never run it twice.</text>
+<text x="20" y="91" text-anchor="start" font-size="11.5" font-weight="400" fill="#566D62">Another person gets a 404. An old card gets a 410.</text>
+<text x="20" y="112" text-anchor="start" font-size="11.5" font-weight="400" fill="#566D62">The arguments run are the saved ones, never new ones.</text>
+</g>
+</svg>

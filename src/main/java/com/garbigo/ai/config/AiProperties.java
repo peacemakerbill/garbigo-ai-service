@@ -15,7 +15,8 @@ public record AiProperties(
         @DefaultValue Llm llm,
         @DefaultValue Services services,
         @DefaultValue Limits limits,
-        @DefaultValue Security security) {
+        @DefaultValue Security security,
+        @DefaultValue Console console) {
 
     public record Llm(
             @DefaultValue("anthropic") String provider,
@@ -48,6 +49,12 @@ public record AiProperties(
             @DefaultValue("12000") int maxToolResultChars,
             @DefaultValue("30") int historyMessages,
             @DefaultValue("300") int pendingTtlSeconds) {
+    }
+
+    /** The built in test console at /console. Switch it off in production. */
+    public record Console(
+            @DefaultValue("true") boolean enabled,
+            @DefaultValue("http://localhost:* http://127.0.0.1:*") String connectSrc) {
     }
 
     public record Security(

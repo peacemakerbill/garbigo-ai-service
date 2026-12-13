@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 436" width="1040" height="436" role="img" aria-labelledby="t d">
+  <title id="t">What each role can ask for</title>
+  <desc id="d">Number of abilities per role, and how risky the 146 abilities are.</desc>
+  <style>
+    text { font-family: Inter, 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; }
+    .flow { stroke-dasharray: 7 8; animation: run 1.4s linear infinite; }
+    @keyframes run { to { stroke-dashoffset: -30; } }
+    
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <rect width="1040" height="436" rx="20" fill="#EAF1EC"/>
+<text x="30" y="40" text-anchor="start" font-size="18" font-weight="800" fill="#0F2A22">Abilities by role</text>
+<text x="30" y="92" text-anchor="start" font-size="13" font-weight="700" fill="#0F2A22">Administrator</text>
+<rect x="140" y="70" width="404.79999999999995" height="30" rx="8" fill="#0C7A5B" opacity="1.00"><animate attributeName="width" from="0" to="404.79999999999995" dur="0.9s" begin="0.0s" fill="freeze"/></rect>
+<text x="550.8" y="91" text-anchor="start" font-size="13" font-weight="800" fill="#0F2A22">88</text>
+<text x="30" y="136" text-anchor="start" font-size="13" font-weight="700" fill="#0F2A22">Client</text>
+<rect x="140" y="114" width="345.0" height="30" rx="8" fill="#0C7A5B" opacity="0.93"><animate attributeName="width" from="0" to="345.0" dur="0.9s" begin="0.1s" fill="freeze"/></rect>
+<text x="491.0" y="135" text-anchor="start" font-size="13" font-weight="800" fill="#0F2A22">75</text>
+<text x="30" y="180" text-anchor="start" font-size="13" font-weight="700" fill="#0F2A22">Operations</text>
+<rect x="140" y="158" width="326.59999999999997" height="30" rx="8" fill="#0C7A5B" opacity="0.91"><animate attributeName="width" from="0" to="326.59999999999997" dur="0.9s" begin="0.2s" fill="freeze"/></rect>
+<text x="472.59999999999997" y="179" text-anchor="start" font-size="13" font-weight="800" fill="#0F2A22">71</text>
+<text x="30" y="224" text-anchor="start" font-size="13" font-weight="700" fill="#0F2A22">Finance</text>
+<rect x="140" y="202" width="308.2" height="30" rx="8" fill="#0C7A5B" opacity="0.89"><animate attributeName="width" from="0" to="308.2" dur="0.9s" begin="0.30000000000000004s" fill="freeze"/></rect>
+<text x="454.2" y="223" text-anchor="start" font-size="13" font-weight="800" fill="#0F2A22">67</text>
+<text x="30" y="268" text-anchor="start" font-size="13" font-weight="700" fill="#0F2A22">Collector</text>
+<rect x="140" y="246" width="271.4" height="30" rx="8" fill="#0C7A5B" opacity="0.85"><animate attributeName="width" from="0" to="271.4" dur="0.9s" begin="0.4s" fill="freeze"/></rect>
+<text x="417.4" y="267" text-anchor="start" font-size="13" font-weight="800" fill="#0F2A22">59</text>
+<text x="30" y="312" text-anchor="start" font-size="13" font-weight="700" fill="#0F2A22">Support</text>
+<rect x="140" y="290" width="193.2" height="30" rx="8" fill="#0C7A5B" opacity="0.76"><animate attributeName="width" from="0" to="193.2" dur="0.9s" begin="0.5s" fill="freeze"/></rect>
+<text x="339.2" y="311" text-anchor="start" font-size="13" font-weight="800" fill="#0F2A22">42</text>
+<text x="30" y="360" text-anchor="start" font-size="16" font-weight="800" fill="#0F2A22">Abilities by risk (146 in all)</text>
+<rect x="30.0" y="378" width="523.6" height="22" fill="#1B8FA6"/>
+<text x="291.7808219178082" y="394" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">Read 78</text>
+<rect x="553.6" y="378" width="26.8" height="22" fill="#0C7A5B"/>
+<rect x="580.4" y="378" width="355.8" height="22" fill="#B87508"/>
+<text x="758.2876712328767" y="394" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">Write 53</text>
+<rect x="936.2" y="378" width="73.8" height="22" fill="#C0392B"/>
+<text x="973.082191780822" y="394" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">Money 11</text>
+<text x="30" y="414" text-anchor="start" font-size="11" font-weight="400" fill="#566D62">Safe write: 4 small things, no confirmation. Write and Money: always a confirmation card.</text>
+</svg>

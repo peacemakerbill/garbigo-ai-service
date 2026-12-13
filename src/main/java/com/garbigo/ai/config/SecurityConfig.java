@@ -3,6 +3,7 @@ package com.garbigo.ai.config;
 import com.garbigo.ai.security.JwtAuthFilter;
 import com.garbigo.ai.security.JwtService;
 import com.garbigo.ai.security.UserDirectory;
+import com.garbigo.ai.util.Json;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -50,9 +51,9 @@ public class SecurityConfig {
                         })
                         .httpStrictTransportSecurity(h -> h.includeSubDomains(true).maxAgeInSeconds(31_536_000))
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
-                        .contentSecurityPolicy(c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
+                        .contentSecurityPolicy(c -> c.policyDirectives(policy(props))))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/health").permitAll()
+                        .requestMatchers("/", "/health", "/console", "/console/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/ai/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
@@ -71,6 +72,16 @@ public class SecurityConfig {
                         }))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
+    }
+
+    /**
+     * Nothing may load from anywhere by default. The test console is the one page with scripts, so it may run its own
+     * files and call this service and the addresses listed for it, nothing else.
+     */
+    private static String policy(AiProperties props) {
+        return "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' "
+                + props.console().connectSrc().replaceAll("[;'\"\\r\\n]", "").trim()
+                + "; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
     }
 
     private CorsConfigurationSource corsSource(AiProperties props) {

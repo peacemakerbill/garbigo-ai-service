@@ -27,13 +27,6 @@ public record PendingAction(
         Instant expiresAt,
         @Indexed(expireAfter = "7d") Instant touchedAt) {
 
-    public static final String PENDING = "PENDING";
-    public static final String EXECUTING = "EXECUTING";
-    public static final String DONE = "DONE";
-    public static final String FAILED = "FAILED";
-    public static final String CANCELLED = "CANCELLED";
-    public static final String EXPIRED = "EXPIRED";
-
     /** Lets Spring Data hand back the saved copy with its new id, since a record cannot be changed in place. */
     public PendingAction withId(String newId) {
         return new PendingAction(newId, userId, conversationId, toolUseId, tool, risk, argsJson, summary, siblingResultsJson, status, createdAt, expiresAt, touchedAt);

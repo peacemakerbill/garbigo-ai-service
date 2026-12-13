@@ -1,9 +1,10 @@
 package com.garbigo.ai.tools;
 
-import com.garbigo.ai.audit.Redactor;
 import com.garbigo.ai.config.AiProperties;
-import com.garbigo.ai.config.Json;
+import com.garbigo.ai.enums.Target;
 import com.garbigo.ai.security.AuthenticatedUser;
+import com.garbigo.ai.util.Json;
+import com.garbigo.ai.util.Redactor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
@@ -154,7 +155,6 @@ public class ToolExecutor {
         return text;
     }
 
-    @SuppressWarnings("unchecked")
     private Object trim(Object node, int depth) {
         if (depth > 8) {
             return "[too deep]";

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 700" width="520" height="700" role="img" aria-labelledby="t d">
+  <title id="t">A chat with Garbigo AI</title>
+  <desc id="d">Example: the person asks for a pickup, the assistant prepares it, the person confirms, and it is done.</desc>
+  <style>
+    text { font-family: Inter, 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; }
+    .flow { stroke-dasharray: 7 8; animation: run 1.4s linear infinite; }
+    @keyframes run { to { stroke-dashoffset: -30; } }
+    
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  .m1 { opacity:0; animation: m1 22s ease infinite; } @keyframes m1 { 0%,3.64% { opacity:0; transform: translateY(8px); } 5.91%,94.0% { opacity:1; transform:none; } 98.0%,100% { opacity:0; } }
+.m2 { opacity:0; animation: m2 22s ease infinite; } @keyframes m2 { 0%,11.82% { opacity:0; transform: translateY(8px); } 14.09%,94.0% { opacity:1; transform:none; } 98.0%,100% { opacity:0; } }
+.m3 { opacity:0; animation: m3 22s ease infinite; } @keyframes m3 { 0%,19.09% { opacity:0; transform: translateY(8px); } 21.36%,94.0% { opacity:1; transform:none; } 98.0%,100% { opacity:0; } }
+.m4 { opacity:0; animation: m4 22s ease infinite; } @keyframes m4 { 0%,25.45% { opacity:0; transform: translateY(8px); } 27.73%,94.0% { opacity:1; transform:none; } 98.0%,100% { opacity:0; } }
+.m5 { opacity:0; animation: m5 22s ease infinite; } @keyframes m5 { 0%,43.18% { opacity:0; transform: translateY(8px); } 45.45%,94.0% { opacity:1; transform:none; } 98.0%,100% { opacity:0; } }
+.m6 { opacity:0; animation: m6 22s ease infinite; } @keyframes m6 { 0%,47.73% { opacity:0; transform: translateY(8px); } 50.00%,94.0% { opacity:1; transform:none; } 98.0%,100% { opacity:0; } }
+.m7 { opacity:0; animation: m7 22s ease infinite; } @keyframes m7 { 0%,54.55% { opacity:0; transform: translateY(8px); } 56.82%,94.0% { opacity:1; transform:none; } 98.0%,100% { opacity:0; } }
+.m8 { opacity:0; animation: m8 22s ease infinite; } @keyframes m8 { 0%,60.91% { opacity:0; transform: translateY(8px); } 63.18%,94.0% { opacity:1; transform:none; } 98.0%,100% { opacity:0; } }
+.m9 { opacity:0; animation: m9 22s ease infinite; } @keyframes m9 { 0%,66.36% { opacity:0; transform: translateY(8px); } 68.64%,94.0% { opacity:1; transform:none; } 98.0%,100% { opacity:0; } }
+</style>
+  <rect width="520" height="700" rx="20" fill="#EAF1EC"/>
+<rect x="0" y="0" width="520" height="64" rx="20" fill="#0A3B30"/><rect x="0" y="40" width="520" height="24" fill="#0A3B30"/>
+<circle cx="38" cy="32" r="16" fill="#0C7A5B"/><path d="M38 22l2.4 6.6 6.6 2.4-6.6 2.4-2.4 6.6-2.4-6.6-6.6-2.4 6.6-2.4z" fill="#fff"/>
+<text x="64" y="30" text-anchor="start" font-size="16" font-weight="800" fill="#E9F6EF">Garbigo AI</text>
+<text x="64" y="48" text-anchor="start" font-size="11.5" font-weight="400" fill="#9CC9B8">Client, example chat</text>
+<g class="m1"><rect x="200" y="84" width="300" height="52" rx="16" fill="#0C7A5B" /><text x="216" y="110" font-size="13.5" fill="#fff">Book a pickup for tomorrow</text><text x="216" y="129" font-size="13.5" fill="#fff">morning please</text></g>
+<g class="m2"><rect x="20" y="152" width="236" height="26" rx="13" fill="#FBFDFC" stroke="#C6D6CC"/><circle cx="36" cy="165" r="5" fill="#1B8FA6"/><text x="50" y="169" font-size="12" fill="#566D62">List saved places</text></g>
+<g class="m3"><rect x="20" y="192" width="330" height="52" rx="16" fill="#FBFDFC" stroke="#C6D6CC"/><text x="36" y="218" font-size="13.5" fill="#0F2A22">I have it ready. Please check the</text><text x="36" y="237" font-size="13.5" fill="#0F2A22">details and confirm.</text></g>
+<g class="m4"><rect x="20" y="258" width="400" height="200" rx="18" fill="#FBFDFC" stroke="#B87508" stroke-width="1.5"/><text x="40" y="288" font-size="15" font-weight="800" fill="#0F2A22">Book a pickup</text><text x="40" y="318" font-size="12.5" fill="#566D62">When</text><text x="120" y="318" font-size="12.5" font-weight="600" fill="#0F2A22">Tomorrow, 8:00 to 11:00</text><text x="40" y="342" font-size="12.5" fill="#566D62">Where</text><text x="120" y="342" font-size="12.5" font-weight="600" fill="#0F2A22">Your home address</text><text x="40" y="366" font-size="12.5" fill="#566D62">Waste</text><text x="120" y="366" font-size="12.5" font-weight="600" fill="#0F2A22">General household</text><text x="40" y="390" font-size="12.5" fill="#566D62">Cost</text><text x="120" y="390" font-size="12.5" font-weight="600" fill="#0F2A22">Shown by the service</text><rect x="40" y="416" width="110" height="28" rx="14" fill="#0C7A5B"/><text x="95" y="435" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">Confirm</text><rect x="162" y="416" width="96" height="28" rx="14" fill="none" stroke="#C6D6CC"/><text x="210" y="435" text-anchor="middle" font-size="13" font-weight="600" fill="#0F2A22">Not now</text><text x="300" y="435" font-size="11.5" fill="#566D62">Expires in 5:00</text></g>
+<g class="m5"><rect x="40" y="416" width="110" height="28" rx="14" fill="none" stroke="#0F2A22" stroke-width="2"/></g>
+<g class="m6"><rect x="200" y="478" width="300" height="34" rx="16" fill="#0C7A5B" /><text x="216" y="500" font-size="13.5" fill="#fff">Confirm</text></g>
+<g class="m7"><rect x="20" y="524" width="236" height="26" rx="13" fill="#FBFDFC" stroke="#C6D6CC"/><circle cx="36" cy="537" r="5" fill="#0C7A5B"/><text x="50" y="541" font-size="12" fill="#566D62">Request pickup</text></g>
+<g class="m8"><rect x="20" y="564" width="380" height="52" rx="16" fill="#FBFDFC" stroke="#C6D6CC"/><text x="36" y="590" font-size="13.5" fill="#0F2A22">Done. Your pickup is booked for</text><text x="36" y="609" font-size="13.5" fill="#0F2A22">tomorrow morning.</text></g>
+<g class="m9"><rect x="20" y="628" width="150" height="26" rx="13" fill="#EAF1EC" stroke="#0C7A5B"/><text x="95" y="645" text-anchor="middle" font-size="12" font-weight="700" fill="#0C7A5B">Open my pickups</text></g>
+</svg>

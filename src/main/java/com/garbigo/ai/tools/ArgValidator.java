@@ -1,5 +1,7 @@
 package com.garbigo.ai.tools;
 
+import com.garbigo.ai.exception.InvalidArgumentsException;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,12 +20,6 @@ public final class ArgValidator {
     private static final int MAX_ITEMS = 50;
     private static final int MAX_DEPTH = 3;
 
-    public static class Invalid extends RuntimeException {
-        public Invalid(String message) {
-            super(message);
-        }
-    }
-
     private ArgValidator() {
     }
 
@@ -37,21 +33,21 @@ public final class ArgValidator {
     private static Map<String, Object> object(Map<String, Object> schema, Map<String, Object> input, String where,
                                               Set<String> pathArgs, int depth) {
         if (depth > MAX_DEPTH) {
-            throw new Invalid("Too deeply nested at " + where);
+            throw new InvalidArgumentsException("Too deeply nested at " + where);
         }
         Map<String, Object> props = (Map<String, Object>) schema.getOrDefault("properties", Map.of());
         Map<String, Object> clean = new LinkedHashMap<>();
 
         for (String key : input.keySet()) {
             if (!props.containsKey(key)) {
-                throw new Invalid("Unknown field \"" + where + key + "\". Allowed: " + String.join(", ", props.keySet()));
+                throw new InvalidArgumentsException("Unknown field \"" + where + key + "\". Allowed: " + String.join(", ", props.keySet()));
             }
         }
         if (schema.get("required") instanceof List<?> required) {
             for (Object r : required) {
                 Object v = input.get(String.valueOf(r));
                 if (v == null || (v instanceof String s && s.isBlank())) {
-                    throw new Invalid("Missing required field \"" + where + r + "\". Ask the person for it.");
+                    throw new InvalidArgumentsException("Missing required field \"" + where + r + "\". Ask the person for it.");
                 }
             }
         }
@@ -71,68 +67,68 @@ public final class ArgValidator {
         switch (type) {
             case "string" -> {
                 if (!(v instanceof String s)) {
-                    throw new Invalid("\"" + name + "\" must be text.");
+                    throw new InvalidArgumentsException("\"" + name + "\" must be text.");
                 }
                 String text = s.strip();
                 if (text.length() > MAX_TEXT) {
-                    throw new Invalid("\"" + name + "\" is too long.");
+                    throw new InvalidArgumentsException("\"" + name + "\" is too long.");
                 }
                 if (isPathPart && !SAFE_ID.matcher(text).matches()) {
-                    throw new Invalid("\"" + name + "\" is not a valid identifier. Look it up with a search tool first.");
+                    throw new InvalidArgumentsException("\"" + name + "\" is not a valid identifier. Look it up with a search tool first.");
                 }
                 if (prop.get("enum") instanceof List<?> allowed && !allowed.contains(text)) {
-                    throw new Invalid("\"" + name + "\" must be one of: " + allowed);
+                    throw new InvalidArgumentsException("\"" + name + "\" must be one of: " + allowed);
                 }
                 if (text.chars().anyMatch(c -> c < 32 && c != '\n' && c != '\t')) {
-                    throw new Invalid("\"" + name + "\" has characters that are not allowed.");
+                    throw new InvalidArgumentsException("\"" + name + "\" has characters that are not allowed.");
                 }
                 return text;
             }
             case "number", "integer" -> {
                 if (!(v instanceof Number n)) {
-                    throw new Invalid("\"" + name + "\" must be a number.");
+                    throw new InvalidArgumentsException("\"" + name + "\" must be a number.");
                 }
                 double d = n.doubleValue();
                 if (Double.isNaN(d) || Double.isInfinite(d)) {
-                    throw new Invalid("\"" + name + "\" is not a valid number.");
+                    throw new InvalidArgumentsException("\"" + name + "\" is not a valid number.");
                 }
                 if ("integer".equals(type) && d != Math.rint(d)) {
-                    throw new Invalid("\"" + name + "\" must be a whole number.");
+                    throw new InvalidArgumentsException("\"" + name + "\" must be a whole number.");
                 }
                 if (prop.get("exclusiveMinimum") instanceof Number min && d <= min.doubleValue()) {
-                    throw new Invalid("\"" + name + "\" must be above " + min + ".");
+                    throw new InvalidArgumentsException("\"" + name + "\" must be above " + min + ".");
                 }
                 if (prop.get("minimum") instanceof Number min && d < min.doubleValue()) {
-                    throw new Invalid("\"" + name + "\" must be at least " + min + ".");
+                    throw new InvalidArgumentsException("\"" + name + "\" must be at least " + min + ".");
                 }
                 if (prop.get("maximum") instanceof Number max && d > max.doubleValue()) {
-                    throw new Invalid("\"" + name + "\" must be at most " + max + ".");
+                    throw new InvalidArgumentsException("\"" + name + "\" must be at most " + max + ".");
                 }
                 return "integer".equals(type) ? (Object) Long.valueOf(n.longValue()) : n;
             }
             case "boolean" -> {
                 if (!(v instanceof Boolean)) {
-                    throw new Invalid("\"" + name + "\" must be true or false.");
+                    throw new InvalidArgumentsException("\"" + name + "\" must be true or false.");
                 }
                 return v;
             }
             case "array" -> {
                 if (!(v instanceof List<?> list)) {
-                    throw new Invalid("\"" + name + "\" must be a list.");
+                    throw new InvalidArgumentsException("\"" + name + "\" must be a list.");
                 }
                 if (list.size() > MAX_ITEMS) {
-                    throw new Invalid("\"" + name + "\" has too many items.");
+                    throw new InvalidArgumentsException("\"" + name + "\" has too many items.");
                 }
                 Map<String, Object> items = (Map<String, Object>) prop.getOrDefault("items", Map.of("type", "string"));
                 return list.stream().map(item -> value(items, item, name + "[]", false, depth + 1)).toList();
             }
             case "object" -> {
                 if (!(v instanceof Map<?, ?> m)) {
-                    throw new Invalid("\"" + name + "\" must be an object.");
+                    throw new InvalidArgumentsException("\"" + name + "\" must be an object.");
                 }
                 return object(prop, (Map<String, Object>) m, name + ".", Set.of(), depth + 1);
             }
-            default -> throw new Invalid("\"" + name + "\" has an unsupported type.");
+            default -> throw new InvalidArgumentsException("\"" + name + "\" has an unsupported type.");
         }
     }
 }

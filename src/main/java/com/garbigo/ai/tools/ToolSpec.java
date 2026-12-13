@@ -1,5 +1,8 @@
 package com.garbigo.ai.tools;
 
+import com.garbigo.ai.enums.Risk;
+import com.garbigo.ai.enums.Target;
+
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
