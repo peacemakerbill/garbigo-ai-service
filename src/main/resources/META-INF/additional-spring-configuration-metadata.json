@@ -1,0 +1,222 @@
+{
+  "properties": [
+    {
+      "name": "jwt.secret",
+      "type": "java.lang.String",
+      "description": "The Base64 secret that signs and verifies the JWT access tokens. It must be the same value auth-service signs with, because this service only verifies tokens and never issues one. Set with JWT_SECRET."
+    },
+    {
+      "name": "garbigo.ai.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Master switch. When false every chat endpoint answers 503 without calling the model. Set with AI_ENABLED.",
+      "defaultValue": true
+    },
+    {
+      "name": "garbigo.ai.llm.provider",
+      "type": "java.lang.String",
+      "description": "Which kind of model endpoint to call: anthropic, or openai for any OpenAI compatible endpoint (OpenAI, Gemini, Groq, OpenRouter, Ollama). Set with AI_PROVIDER.",
+      "defaultValue": "anthropic"
+    },
+    {
+      "name": "garbigo.ai.llm.api-key",
+      "type": "java.lang.String",
+      "description": "Key of the model provider. Leave empty and the assistant answers that it is not set up yet. ANTHROPIC_API_KEY is accepted when AI_API_KEY is empty. Set with AI_API_KEY.",
+      "defaultValue": ""
+    },
+    {
+      "name": "garbigo.ai.llm.model",
+      "type": "java.lang.String",
+      "description": "Name of the model to use. If the provider rejects it, set the exact name the provider lists. Set with AI_MODEL.",
+      "defaultValue": "claude-sonnet-5-5"
+    },
+    {
+      "name": "garbigo.ai.llm.base-url",
+      "type": "java.lang.String",
+      "description": "Address of the model endpoint. Leave empty for the provider default. Needed for Gemini, Groq, OpenRouter and Ollama. Set with AI_BASE_URL.",
+      "defaultValue": ""
+    },
+    {
+      "name": "garbigo.ai.llm.max-tokens",
+      "type": "java.lang.Integer",
+      "description": "Most tokens the model may write in one answer. Set with AI_MAX_TOKENS.",
+      "defaultValue": 1800
+    },
+    {
+      "name": "garbigo.ai.llm.temperature",
+      "type": "java.lang.Double",
+      "description": "How much the model varies its wording, from 0 (steady) upward. Set with AI_TEMPERATURE.",
+      "defaultValue": 0.2
+    },
+    {
+      "name": "garbigo.ai.llm.timeout-seconds",
+      "type": "java.lang.Integer",
+      "description": "Seconds to wait for the model before giving up on one call. Set with AI_TIMEOUT_SECONDS.",
+      "defaultValue": 60
+    },
+    {
+      "name": "garbigo.ai.services.auth-url",
+      "type": "java.lang.String",
+      "description": "Address of the auth service, used for the live session check and for the account tools. Set with AUTH_SERVICE_URL.",
+      "defaultValue": "http://localhost:8080"
+    },
+    {
+      "name": "garbigo.ai.services.collection-url",
+      "type": "java.lang.String",
+      "description": "Address of the collection service, used for pickups, collectors and schedules. Set with COLLECTION_SERVICE_URL.",
+      "defaultValue": "http://localhost:8081"
+    },
+    {
+      "name": "garbigo.ai.services.messenger-url",
+      "type": "java.lang.String",
+      "description": "Address of the messenger service, used for chats and calls. Set with MESSENGER_SERVICE_URL.",
+      "defaultValue": "http://localhost:8082"
+    },
+    {
+      "name": "garbigo.ai.services.wallet-url",
+      "type": "java.lang.String",
+      "description": "Address of the wallet service, used for balances, deposits, withdrawals and transfers. Set with WALLET_SERVICE_URL.",
+      "defaultValue": "http://localhost:8084"
+    },
+    {
+      "name": "garbigo.ai.services.timeout-seconds",
+      "type": "java.lang.Integer",
+      "description": "Seconds to wait for one call to another Garbigo service. Set with AI_SERVICE_TIMEOUT_SECONDS.",
+      "defaultValue": 25
+    },
+    {
+      "name": "garbigo.ai.limits.messages-per-minute",
+      "type": "java.lang.Integer",
+      "description": "Most messages one person may send in a minute. Set with AI_MESSAGES_PER_MINUTE.",
+      "defaultValue": 12
+    },
+    {
+      "name": "garbigo.ai.limits.messages-per-day",
+      "type": "java.lang.Integer",
+      "description": "Most messages one person may send in a day. Set with AI_MESSAGES_PER_DAY.",
+      "defaultValue": 300
+    },
+    {
+      "name": "garbigo.ai.limits.actions-per-hour",
+      "type": "java.lang.Integer",
+      "description": "Most confirmed changes one person may run in an hour. Set with AI_ACTIONS_PER_HOUR.",
+      "defaultValue": 30
+    },
+    {
+      "name": "garbigo.ai.limits.max-message-chars",
+      "type": "java.lang.Integer",
+      "description": "Longest message accepted, in characters. Set with AI_MAX_MESSAGE_CHARS.",
+      "defaultValue": 4000
+    },
+    {
+      "name": "garbigo.ai.limits.max-tool-rounds",
+      "type": "java.lang.Integer",
+      "description": "Most rounds of model and tool calls for one message. Set with AI_MAX_TOOL_ROUNDS.",
+      "defaultValue": 6
+    },
+    {
+      "name": "garbigo.ai.limits.max-tool-result-chars",
+      "type": "java.lang.Integer",
+      "description": "Longest tool result, in characters, handed back to the model. Longer results are cut. Set with AI_MAX_TOOL_RESULT_CHARS.",
+      "defaultValue": 12000
+    },
+    {
+      "name": "garbigo.ai.limits.history-messages",
+      "type": "java.lang.Integer",
+      "description": "How many earlier messages of a chat are sent to the model with a new one. Set with AI_HISTORY_MESSAGES.",
+      "defaultValue": 30
+    },
+    {
+      "name": "garbigo.ai.limits.pending-ttl-seconds",
+      "type": "java.lang.Integer",
+      "description": "How long a confirmation card stays valid, in seconds. After that the change has to be asked for again. Set with AI_PENDING_TTL_SECONDS.",
+      "defaultValue": 300
+    },
+    {
+      "name": "garbigo.ai.security.allowed-origins",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Comma separated browser origins that may call this service, for the Flutter web app. Mobile and desktop apps send no origin. Set with AI_ALLOWED_ORIGINS.",
+      "defaultValue": [
+        "http://localhost:*",
+        "http://127.0.0.1:*"
+      ]
+    },
+    {
+      "name": "garbigo.ai.security.disabled-roles",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Comma separated roles that may not use the assistant, for example SUPPORT. Set with AI_DISABLED_ROLES."
+    },
+    {
+      "name": "garbigo.ai.security.disabled-tools",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Comma separated tool names that are switched off, for example withdraw_funds,transfer_money. Set with AI_DISABLED_TOOLS."
+    },
+    {
+      "name": "garbigo.ai.security.money-tools-enabled",
+      "type": "java.lang.Boolean",
+      "description": "When false every tool that moves money is removed, leaving the assistant read only for wallets. Set with AI_MONEY_TOOLS_ENABLED.",
+      "defaultValue": true
+    },
+    {
+      "name": "garbigo.ai.security.default-timezone",
+      "type": "java.lang.String",
+      "description": "IANA time zone used for words like tomorrow morning when the app sends no X-Client-Timezone header. Set with AI_DEFAULT_TIMEZONE.",
+      "defaultValue": "Africa/Nairobi"
+    },
+    {
+      "name": "garbigo.ai.console.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Serves the test page at /console, a small stand in for the app. Set false in production, then /console answers 404. Set with AI_CONSOLE_ENABLED.",
+      "defaultValue": true
+    },
+    {
+      "name": "garbigo.ai.console.connect-src",
+      "type": "java.lang.String",
+      "description": "Addresses, besides this service, that the test console page may call. Space separated, for example your auth service address. Set with AI_CONSOLE_CONNECT_SRC.",
+      "defaultValue": "http://localhost:* http://127.0.0.1:*"
+    }
+  ],
+  "hints": [
+    {
+      "name": "garbigo.ai.llm.provider.values",
+      "values": [
+        {
+          "value": "anthropic",
+          "description": "Anthropic's own API."
+        },
+        {
+          "value": "openai",
+          "description": "Any OpenAI compatible endpoint: OpenAI, Gemini, Groq, OpenRouter or a local Ollama. Set AI_BASE_URL too. The model must support tool calling."
+        }
+      ]
+    },
+    {
+      "name": "garbigo.ai.security.disabled-roles.values",
+      "values": [
+        {
+          "value": "CLIENT",
+          "description": "People who book pickups and use the wallet."
+        },
+        {
+          "value": "COLLECTOR",
+          "description": "People who collect waste."
+        },
+        {
+          "value": "ADMIN",
+          "description": "Administrators."
+        },
+        {
+          "value": "OPERATIONS",
+          "description": "Operations staff."
+        },
+        {
+          "value": "FINANCE",
+          "description": "Finance staff."
+        },
+        {
+          "value": "SUPPORT",
+          "description": "Support staff."
+        }
+      ]
+    }
+  ]
+}

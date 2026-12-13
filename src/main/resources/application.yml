@@ -1,16 +1,18 @@
 server:
   # SERVER_PORT wins, then PORT (Render, Railway and Cloud Run set it), then 8085.
   port: ${SERVER_PORT:${PORT:8085}}
-  # Keep stack traces and internals out of error responses.
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never
   max-http-request-header-size: 16KB
 
 spring:
   config:
     import: "optional:file:.env[.properties]"
+
+  # Keep stack traces and internals out of error responses. Spring Boot 4 reads these under spring.web.error.
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+      include-binding-errors: never
 
   application:
     name: garbigo-ai-service
