@@ -1,0 +1,15 @@
+target/
+HELP.md
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+
+# Real local secrets, never commit. .env.example stays tracked as the template.
+.env
+
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store

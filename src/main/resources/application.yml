@@ -1,0 +1,84 @@
+server:
+  port: ${SERVER_PORT:8085}
+  # Keep stack traces and internals out of error responses.
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+  max-http-request-header-size: 16KB
+
+spring:
+  config:
+    import: "optional:file:.env[.properties]"
+
+  application:
+    name: garbigo-ai-service
+
+  # Spring Boot 4 keeps the connection under spring.mongodb.*
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/garbigo_ai}
+
+  data:
+    mongodb:
+      # The TTL indexes that expire old chats and audit rows are created on start.
+      auto-index-creation: true
+
+jwt:
+  # The same Base64 secret auth-service signs with. This service only verifies tokens, it never issues one.
+  secret: ${JWT_SECRET}
+
+garbigo:
+  ai:
+    # Master switch. false makes every chat endpoint answer 503 without calling the model.
+    enabled: ${AI_ENABLED:true}
+
+    llm:
+      # anthropic, or openai for any OpenAI compatible endpoint (OpenAI, Gemini, Groq, OpenRouter, Ollama).
+      provider: ${AI_PROVIDER:anthropic}
+      api-key: ${AI_API_KEY:${ANTHROPIC_API_KEY:}}
+      model: ${AI_MODEL:claude-sonnet-5-5}
+      # Leave empty for the provider default. Needed for Gemini, Groq, OpenRouter and Ollama.
+      base-url: ${AI_BASE_URL:}
+      max-tokens: ${AI_MAX_TOKENS:1800}
+      temperature: ${AI_TEMPERATURE:0.2}
+      timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
+
+    services:
+      auth-url: ${AUTH_SERVICE_URL:http://localhost:8080}
+      collection-url: ${COLLECTION_SERVICE_URL:http://localhost:8081}
+      messenger-url: ${MESSENGER_SERVICE_URL:http://localhost:8082}
+      wallet-url: ${WALLET_SERVICE_URL:http://localhost:8084}
+      timeout-seconds: ${AI_SERVICE_TIMEOUT_SECONDS:25}
+
+    limits:
+      messages-per-minute: ${AI_MESSAGES_PER_MINUTE:12}
+      messages-per-day: ${AI_MESSAGES_PER_DAY:300}
+      actions-per-hour: ${AI_ACTIONS_PER_HOUR:30}
+      max-message-chars: ${AI_MAX_MESSAGE_CHARS:4000}
+      max-tool-rounds: ${AI_MAX_TOOL_ROUNDS:6}
+      max-tool-result-chars: ${AI_MAX_TOOL_RESULT_CHARS:12000}
+      history-messages: ${AI_HISTORY_MESSAGES:30}
+      pending-ttl-seconds: ${AI_PENDING_TTL_SECONDS:300}
+
+    security:
+      # Comma separated origins the Flutter web app is served from. Mobile and desktop apps send no origin.
+      allowed-origins: ${AI_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+      # Switch parts off without a redeploy: roles such as SUPPORT, tools such as withdraw_funds.
+      disabled-roles: ${AI_DISABLED_ROLES:}
+      disabled-tools: ${AI_DISABLED_TOOLS:}
+      # false removes every tool that moves money, leaving the assistant read only for wallets.
+      money-tools-enabled: ${AI_MONEY_TOOLS_ENABLED:true}
+      default-timezone: ${AI_DEFAULT_TIMEZONE:Africa/Nairobi}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    com.garbigo.ai: INFO
