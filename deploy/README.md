@@ -1,80 +1,87 @@
-# Deploying Garbigo AI
+# Deploying the AI service
 
-One service, one MongoDB, and the addresses of the other Garbigo services. Pick the platform you use.
+This guide was written by tool/deploy_sync.py in the garbigo-ai-service repository. Run it again after a service gains settings.
 
-| Platform | Folder | Start here |
-| --- | --- | --- |
-| **Coolify** | [`coolify/`](coolify) | Docker Compose build pack, file `/deploy/coolify/docker-compose.yaml` |
-| **Render** | [`render/`](render) | Blueprint, path `deploy/render/render.yaml` |
-| **Railway** | [`railway/`](railway) | Copy `railway.json` to the repository root, or set it as the config file |
-| **Fly.io** | [`fly/`](fly) | `fly deploy --config deploy/fly/fly.toml --dockerfile Dockerfile` |
-| **Docker Compose** | [`docker/`](docker) | Laptop or one server, with its own MongoDB |
-| **Kubernetes** | [`kubernetes/`](kubernetes) | One file: config, deployment, service, ingress |
+The AI assistant for every role: it calls the other services as the signed in user and asks before it moves money or changes data. It listens on port **8085**; health check: `GET /health`.
 
-Every platform builds the root [`Dockerfile`](../Dockerfile). The service answers `GET /health` with
-`{"status":"UP"}`, which is the health check path to use everywhere. It listens on `SERVER_PORT`, then `PORT`, then 8085.
+The same Docker image runs everywhere. What changes between environments is only the environment variables.
 
-## What you must set
+## The settings every platform needs
 
-The full list with comments is in [`.env.production.example`](.env.production.example).
+| Setting | What it is |
+|---|---|
+| `MONGODB_URI` | MongoDB connection string, for example from MongoDB Atlas. Use a database of its own. |
+| `JWT_SECRET` | The same value in every Garbigo service, or tokens from the auth service are refused. openssl rand -base64 32 |
+| `AUTH_SERVICE_URL` | Public or private address of the auth service. |
+| `COLLECTION_SERVICE_URL` | Address of the collection service. |
+| `MESSENGER_SERVICE_URL` | Address of the messenger service. |
+| `WALLET_SERVICE_URL` | Address of the wallet service. |
+| `AI_API_KEY` | Key of the model provider (Anthropic by default). Without it the assistant cannot answer. ANTHROPIC_API_KEY works too. |
 
-| Variable | Why |
-| --- | --- |
-| `JWT_SECRET` | The same Base64 secret auth-service signs with. A different one makes every request a 401. |
-| `AI_API_KEY` | Your model provider key. Without it chat answers "not set up yet". |
-| `MONGODB_URI` | A MongoDB the service can write to. Atlas, a Coolify MongoDB, or your own. |
-| `AUTH_SERVICE_URL`, `COLLECTION_SERVICE_URL`, `MESSENGER_SERVICE_URL`, `WALLET_SERVICE_URL` | Where the other services run. Use the private network address when the platform has one. |
-| `AI_ALLOWED_ORIGINS` | Where the Flutter web app is served from. Mobile and desktop apps send no origin. |
-| `AI_CONSOLE_ENABLED=false` | Turns the test page at `/console` off. |
+Every other setting has a starting value, listed in `deploy/env/production.env.example` (a file you can paste into any platform's bulk editor). Provider credentials and similar settings start as sandbox placeholders from `docker/defaults.env`, so the service starts with only the table above filled in; put real values in the platform when you use them.
 
-## Before you go live
+**Files.** This service keeps nothing on disk.
 
-1. `JWT_SECRET` matches auth-service, and the four service addresses can be reached from where this runs.
-2. `AI_CONSOLE_ENABLED=false` and `AI_ALLOWED_ORIGINS` lists only your real app.
-3. Run **one instance**. Rate limit counters live in memory, so several copies would each count separately.
-4. Use a plan that does not sleep. A sleeping service forgets nothing in MongoDB, but a cold start takes about a
-   minute and the first message fails if the app times out.
-5. Point the Flutter app's `AI_URL` at the new address.
-6. Check it from your terminal:
+## Coolify (self hosted)
 
-```bash
-bash deploy/scripts/smoke.sh https://ai.example.com
-```
+Coolify builds from this repository and runs the service next to its own MongoDB.
 
-With a token from auth-service the script also checks the signed in routes:
+1. **New resource.** Project, Environment, New Resource, Public Repository (or Private Repository with a GitHub App or deploy key), paste `https://github.com/peacemakerbill/garbigo-ai-service`, choose the branch.
+2. **Build pack.** Choose **Docker Compose**. Base Directory `/deploy`. Docker Compose Location `/docker-compose.coolify.yml`.
+3. **Environment variables.** Coolify lists every `${...}` of the file. Fill the ones marked required: `JWT_SECRET`, `AUTH_SERVICE_URL`, `COLLECTION_SERVICE_URL`, `MESSENGER_SERVICE_URL`, `WALLET_SERVICE_URL`, `AI_API_KEY`. Leave `MONGODB_URI` empty to use the MongoDB the file starts, or paste an Atlas address.
+4. **Domain.** Under Domains give the service your address, with the port: `https://ai.example.com:8085`. Coolify's proxy gets the certificate.
+5. **Deploy.** Watch the deployment log. The container is healthy when the health check passes.
+
+To run **all Garbigo services together** in one Coolify resource, use `deploy/platform` in the garbigo-ai-service repository instead.
+
+The simpler alternative for this one service is the **Dockerfile** build pack: pick it, set the exposed port to 8085, paste `deploy/env/production.env.example` into the variables (Developer view), and add MongoDB from Coolify's one click databases, using their internal addresses.
+
+## Docker Compose on any server
 
 ```bash
-read -rs -p "Token: " AI_TOKEN; echo
-AI_TOKEN="$AI_TOKEN" bash deploy/scripts/smoke.sh https://ai.example.com
+cp .env.example .env
+docker compose up --build
 ```
 
-## Per platform notes
+`docker-compose.yml` starts the service, MongoDB on this machine. To run the published image instead of building, use `ghcr.io/peacemakerbill/garbigo-ai-service:production`.
 
-**Coolify.** Create the resource from the repository, choose the Docker Compose build pack and set the compose
-location to `/deploy/coolify/docker-compose.yaml`. Fill in the variables Coolify lists. Add a MongoDB resource in
-the same project and paste its internal URL into `MONGODB_URI`. If you prefer, choose the plain Dockerfile build pack
-instead, set the port to 8085 and the health check path to `/health`.
+## Render
 
-**Render.** Create a Blueprint from the repository and point it at `deploy/render/render.yaml`, or copy that file to
-the root as `render.yaml`. Render asks once for the values marked `sync: false`. Use a paid plan, and a MongoDB Atlas
-URI, because Render has no managed MongoDB.
+Dashboard, New, Blueprint, pick this repository, Blueprint path `deploy/render.yaml`. Render asks for each value marked `sync: false`. MongoDB is not on Render: use MongoDB Atlas.
 
-**Railway.** Copy `deploy/railway/railway.json` to the repository root. Add the variables in the service's Variables
-tab. Railway sets `PORT` and the service follows it.
+## Heroku
 
-**Fly.io.** Run the commands in the header of `deploy/fly/fly.toml` from the repository root. Secrets go through
-`fly secrets set`, never into the file.
+```bash
+heroku create garbigo-ai --stack container
+heroku config:set -a garbigo-ai MONGODB_URI=... JWT_SECRET=...   # the table above
+git push heroku main
+```
 
-**Docker Compose.** `cd deploy/docker`, copy `.env.example` from the repository root to `.env`, fill in the secret and
-key, then `docker compose up -d --build`. The compose file starts its own MongoDB and reaches your other services
-through `host.docker.internal`.
+`heroku.yml` and `app.json` are at the repository root. Heroku has no MongoDB and keeps no files between restarts.
 
-**Kubernetes.** Create the secret with the command in the header of the file, change the image name, the service
-addresses and the ingress host, then `kubectl apply -f`. The container runs as user 10001 with a read only root
-filesystem. Push the image to your own registry first, the one named in the file is a placeholder.
+## Fly.io
 
-## Honest limits
+```bash
+fly apps create garbigo-ai
+fly secrets import -a garbigo-ai < deploy/env/production.env
+fly deploy . --config deploy/fly.toml --dockerfile Dockerfile
+```
 
-These files were written to the platforms' documented formats and checked for valid YAML, JSON and TOML, and the
-smoke script and the container health command were run against a stand in server. None of them has been deployed to the
-real platforms yet. Expect to adjust a name or a region on first use.
+## Railway
+
+New Project, Deploy from GitHub repo. `deploy/railway.json` has the build and health check; copy it to the repository root if Railway does not find it. Add the variables from the table, and Railway's MongoDB and Redis plugins for the addresses.
+
+## Images
+
+`.github/workflows/docker-image.yml` publishes `ghcr.io/peacemakerbill/garbigo-ai-service` on every push: `main` becomes `production`, `staging` becomes `staging`, `develop` becomes `development`, a tag `v1.2.3` becomes `1.2.3`. If the repository is private, the image is private too: sign the server in with `docker login ghcr.io`.
+
+## If something fails
+
+| Symptom | Likely cause |
+|---|---|
+| Deploy waits or refuses to start | A required variable is empty. Coolify names it. |
+| Container restarts at once | `MONGODB_URI` is wrong, or Mongo is not reachable from the container. The log says which. |
+| `401` from other services | `JWT_SECRET` is not the same value as the auth service's. |
+| Health check fails for a long time | The first start takes up to 90 seconds on a small plan. Give it a bigger plan or more memory. |
+
+The files were checked for syntax here (Compose, YAML, JSON, TOML), but the images were not built or deployed on the platforms. The first GitHub Actions run is the first real build.

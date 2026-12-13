@@ -21,3 +21,7 @@ HELP.md
 .settings/
 .vscode/
 .idea/
+
+# Deploy kit: real settings stay out of Git
+deploy/env/*.env
+!deploy/env/*.env.example

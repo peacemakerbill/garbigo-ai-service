@@ -1,0 +1,35 @@
+{
+  "name": "garbigo-ai-service",
+  "description": "The AI assistant for every role: it calls the other services as the signed in user and asks before it moves money or changes data.",
+  "repository": "https://github.com/peacemakerbill/garbigo-ai-service",
+  "stack": "container",
+  "formation": {
+    "web": {
+      "quantity": 1,
+      "size": "basic"
+    }
+  },
+  "env": {
+    "MONGODB_URI": {
+      "description": "MongoDB connection string, for example from MongoDB Atlas. Use a database of its own."
+    },
+    "JWT_SECRET": {
+      "description": "The same value in every Garbigo service, or tokens from the auth service are refused. openssl rand -base64 32"
+    },
+    "AUTH_SERVICE_URL": {
+      "description": "Public or private address of the auth service."
+    },
+    "COLLECTION_SERVICE_URL": {
+      "description": "Address of the collection service."
+    },
+    "MESSENGER_SERVICE_URL": {
+      "description": "Address of the messenger service."
+    },
+    "WALLET_SERVICE_URL": {
+      "description": "Address of the wallet service."
+    },
+    "AI_API_KEY": {
+      "description": "Key of the model provider (Anthropic by default). Without it the assistant cannot answer. ANTHROPIC_API_KEY works too."
+    }
+  }
+}
