@@ -79,15 +79,6 @@ garbigo:
       # Which addresses the page may call, besides this service. Space separated, for example your auth-service address.
       connect-src: ${AI_CONSOLE_CONNECT_SRC:http://localhost:* http://127.0.0.1:*}
 
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      show-details: never
-
 logging:
   level:
     com.garbigo.ai: INFO
