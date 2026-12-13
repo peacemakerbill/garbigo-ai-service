@@ -9,6 +9,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -21,6 +23,17 @@ import java.util.Map;
 
 @Configuration
 public class SecurityConfig {
+
+    /**
+     * Sign in happens in auth-service and every request carries its token, so this service keeps no users of its own.
+     * Declaring this bean stops Spring from inventing a user with a generated password at start up.
+     */
+    @Bean
+    UserDetailsService noLocalUsers() {
+        return username -> {
+            throw new UsernameNotFoundException("This service has no local users.");
+        };
+    }
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwt, UserDirectory directory,
@@ -39,7 +52,7 @@ public class SecurityConfig {
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                         .contentSecurityPolicy(c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/health", "/actuator/health").permitAll()
+                        .requestMatchers("/", "/health").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/ai/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())

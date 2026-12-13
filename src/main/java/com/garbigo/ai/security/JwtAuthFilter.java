@@ -40,7 +40,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
         return "OPTIONS".equalsIgnoreCase(request.getMethod())
-                || path.equals("/health") || path.equals("/actuator/health") || path.equals("/");
+                || path.equals("/health") || path.equals("/");
     }
 
     @Override
