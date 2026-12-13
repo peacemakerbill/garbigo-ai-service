@@ -11,9 +11,12 @@ RUN ./mvnw clean package -DskipTests
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd -r -s /bin/false springuser
+RUN useradd -r -u 10001 -s /bin/false springuser
 COPY --from=build /app/target/*.jar app.jar
 RUN chown springuser:springuser app.jar
-USER springuser
+USER 10001
+
+# The heap follows the container's memory. Override JAVA_OPTS to change it.
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
 EXPOSE 8085
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

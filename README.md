@@ -31,6 +31,7 @@
   <a href="#-how-it-works">How it works</a> ·
   <a href="#-security">Security</a> ·
   <a href="#-api">API</a> ·
+  <a href="#-deploy">Deploy</a> ·
   <a href="#-configuration">Configuration</a> ·
   <a href="docs/TOOLS.md">All 146 abilities</a>
 </p>
@@ -369,8 +370,9 @@ Packages are grouped the MVC way, under `com.garbigo.ai`:
 ```text
 garbigo-ai-service
 ├── README.md
-├── pom.xml, mvnw, Dockerfile
+├── pom.xml, mvnw, Dockerfile, .dockerignore
 ├── .env.example
+├── deploy                       coolify, render, railway, fly, docker, kubernetes, smoke script
 ├── docs
 │   ├── TOOLS.md                 every ability, by service and role
 │   └── assets                   the animated pictures in this file
@@ -436,7 +438,28 @@ No change is needed in the other services. The assistant uses the endpoints the 
 
 ---
 
-## 🐳 Docker
+## 🚢 Deploy
+
+Ready made files for **Coolify, Render, Railway, Fly.io, Docker Compose and Kubernetes** are in [`deploy/`](deploy).
+
+| Platform | Start here |
+| --- | --- |
+| <img alt="Coolify" src="https://img.shields.io/badge/Coolify-6B16ED?style=flat-square&logo=coolify&logoColor=white"/> | `deploy/coolify/docker-compose.yaml` |
+| <img alt="Render" src="https://img.shields.io/badge/Render-46E3B7?style=flat-square&logo=render&logoColor=black"/> | `deploy/render/render.yaml` |
+| <img alt="Railway" src="https://img.shields.io/badge/Railway-0B0D0E?style=flat-square&logo=railway&logoColor=white"/> | `deploy/railway/railway.json` |
+| <img alt="Fly.io" src="https://img.shields.io/badge/Fly.io-24175B?style=flat-square&logo=flydotio&logoColor=white"/> | `deploy/fly/fly.toml` |
+| <img alt="Docker" src="https://img.shields.io/badge/Docker_Compose-2496ED?style=flat-square&logo=docker&logoColor=white"/> | `deploy/docker/docker-compose.yml` |
+| <img alt="Kubernetes" src="https://img.shields.io/badge/Kubernetes-326CE5?style=flat-square&logo=kubernetes&logoColor=white"/> | `deploy/kubernetes/garbigo-ai-service.yaml` |
+
+Every platform builds the root `Dockerfile`, checks `GET /health`, and listens on `SERVER_PORT`, then `PORT`, then 8085.
+Set `JWT_SECRET`, `AI_API_KEY`, `MONGODB_URI` and the four service addresses, turn the console off, and run one
+instance. Read [`deploy/README.md`](deploy/README.md) for the go live checklist, and check a running service with:
+
+```bash
+bash deploy/scripts/smoke.sh https://ai.example.com
+```
+
+To build and run the image by hand:
 
 ```bash
 docker build -t garbigo-ai-service .

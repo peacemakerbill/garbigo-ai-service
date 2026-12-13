@@ -1,5 +1,6 @@
 server:
-  port: ${SERVER_PORT:8085}
+  # SERVER_PORT wins, then PORT (Render, Railway and Cloud Run set it), then 8085.
+  port: ${SERVER_PORT:${PORT:8085}}
   # Keep stack traces and internals out of error responses.
   error:
     include-message: never

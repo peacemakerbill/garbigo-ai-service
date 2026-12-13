@@ -1,0 +1,49 @@
+# Garbigo AI service on Coolify (Docker Compose build pack).
+#
+# In Coolify: New Resource, Public or Private Repository, pick garbigo-ai-service, set Build Pack to
+# "Docker Compose" and the Docker Compose Location to /deploy/coolify/docker-compose.yaml.
+#
+# Coolify turns every ${VARIABLE} below into a field on the Environment Variables screen. A variable written
+# ${NAME:?message} is required. Set at least JWT_SECRET, AI_API_KEY, MONGODB_URI and the four service addresses.
+#
+# MongoDB: add a "MongoDB" database resource in the same Coolify project and paste its internal connection URL
+# into MONGODB_URI. Add /garbigo_ai (or your database name) and, if Coolify gave you a user, ?authSource=admin.
+#
+# Simpler option: use the "Dockerfile" build pack on the repository root instead of this file. Set the same
+# variables, the port to 8085 and the health check path to /health.
+
+services:
+  garbigo-ai-service:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      # Gives the service its public address and wires Coolify's proxy to port 8085.
+      - SERVICE_FQDN_GARBIGO_AI_8085
+      - SERVER_PORT=8085
+      - MONGODB_URI=${MONGODB_URI:?Paste the Coolify MongoDB connection URL}
+      - JWT_SECRET=${JWT_SECRET:?Use the same secret as garbigo_auth-service}
+      - AI_PROVIDER=${AI_PROVIDER:-anthropic}
+      - AI_API_KEY=${AI_API_KEY:?Your model provider key}
+      - AI_MODEL=${AI_MODEL:-claude-sonnet-5-5}
+      - AI_BASE_URL=${AI_BASE_URL:-}
+      - AUTH_SERVICE_URL=${AUTH_SERVICE_URL:?Address of garbigo_auth-service}
+      - COLLECTION_SERVICE_URL=${COLLECTION_SERVICE_URL:?Address of garbigo-collection-service}
+      - MESSENGER_SERVICE_URL=${MESSENGER_SERVICE_URL:?Address of garbigo-messenger-service}
+      - WALLET_SERVICE_URL=${WALLET_SERVICE_URL:?Address of garbigo-wallet-service}
+      - AI_ALLOWED_ORIGINS=${AI_ALLOWED_ORIGINS:-https://localhost}
+      - AI_CONSOLE_ENABLED=${AI_CONSOLE_ENABLED:-false}
+      - AI_MONEY_TOOLS_ENABLED=${AI_MONEY_TOOLS_ENABLED:-true}
+      - AI_DEFAULT_TIMEZONE=${AI_DEFAULT_TIMEZONE:-Africa/Nairobi}
+      - AI_DISABLED_ROLES=${AI_DISABLED_ROLES:-}
+      - AI_DISABLED_TOOLS=${AI_DISABLED_TOOLS:-}
+      - AI_MESSAGES_PER_MINUTE=${AI_MESSAGES_PER_MINUTE:-12}
+      - AI_MESSAGES_PER_DAY=${AI_MESSAGES_PER_DAY:-300}
+      - AI_ACTIONS_PER_HOUR=${AI_ACTIONS_PER_HOUR:-30}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8085; printf \"GET /health HTTP/1.0\\r\\n\\r\\n\" >&3; grep -q UP <&3'"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 40s

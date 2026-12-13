@@ -1,0 +1,18 @@
+# Keep secrets, build output and editor files out of the image build context.
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+target/
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+.factorypath
+docs/
+postman/
+deploy/
+README.md
