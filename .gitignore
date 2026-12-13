@@ -13,3 +13,11 @@ HELP.md
 .project
 .settings/
 .DS_Store
+
+# Editor files
+.factorypath
+.classpath
+.project
+.settings/
+.vscode/
+.idea/
