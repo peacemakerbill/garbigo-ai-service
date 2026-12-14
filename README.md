@@ -45,17 +45,18 @@
 4. [The test console](#the-test-console)
 5. [Postman](#postman)
 6. [How it works](#how-it-works)
-7. [Security](#security)
-8. [Roles and abilities](#roles-and-abilities)
-9. [API reference](#api-reference)
-10. [Configuration](#configuration)
-11. [Deploy](#deploy)
-12. [Project layout](#project-layout)
-13. [Adding a tool](#adding-a-tool)
-14. [Troubleshooting](#troubleshooting)
-15. [Questions people ask](#questions-people-ask)
-16. [Words used in this project](#words-used-in-this-project)
-17. [Known limits](#known-limits)
+7. [Documents, email and settings](#documents-email-and-settings)
+8. [Security](#security)
+9. [Roles and abilities](#roles-and-abilities)
+10. [API reference](#api-reference)
+11. [Configuration](#configuration)
+12. [Deploy](#deploy)
+13. [Project layout](#project-layout)
+14. [Adding a tool](#adding-a-tool)
+15. [Troubleshooting](#troubleshooting)
+16. [Questions people ask](#questions-people-ask)
+17. [Words used in this project](#words-used-in-this-project)
+18. [Known limits](#known-limits)
 
 ## What it is
 
@@ -78,7 +79,10 @@ no service key, so it can never do more than the person could do by hand.
 | Feature | What it means |
 | --- | --- |
 | **One assistant for every role** | Client, Collector, Administrator, Operations, Finance and Support each get their own tool list. |
-| **146 fixed abilities** | A declarative catalog. The model cannot invent a URL, a header or a service. |
+| **146 fixed abilities, plus 6 built in tools** | A declarative catalog. The model cannot invent a URL, a header or a service. |
+| **Documents in any format** | Reports, letters and tables as PDF, Word, Excel, CSV, HTML, Markdown, text, JSON, PNG, JPG or SVG, downloaded from the chat, in a design the person picks or describes. |
+| **Email with attachments** | Styled HTML email, sent with the same mail account auth-service uses, only after the person confirms. |
+| **Settings for everyone** | Personal settings for each person and detailed administrator settings that apply without a restart. |
 | **Asks before it changes anything** | Saved server side, shown as a card, run once, as saved. |
 | **Extra step for money** | A tick that says "I understand this moves money", on top of Confirm. |
 | **A full audit trail** | Every chat, tool use, confirmation, refusal and flagged injection, with secrets removed. |
@@ -115,7 +119,7 @@ curl http://localhost:8085/health
 {"status":"UP","service":"garbigo-ai-service"}
 ```
 
-When the log shows `Garbigo AI loaded 146 tools`, open **<http://localhost:8085/console>**.
+When the log shows `Garbigo AI loaded 152 tools`, open **<http://localhost:8085/console>**.
 
 The assistant calls the auth, collection, messenger and wallet services, so start the ones you want to try. Without
 the others running, questions that need them answer that the service could not be reached.
@@ -294,6 +298,69 @@ sequenceDiagram
 | Audit trail | This service's MongoDB | 365 days |
 | Wallet, account, pickup and chat data | Their own services | Never copied here |
 
+## Documents, email and settings
+
+### Documents
+
+The assistant can make a document from a chat: a report, a letter, a table, a summary with charts. It writes the
+content as structured blocks (headings, paragraphs, bullets, tables, charts, key figures, callouts), and **this service
+draws the file**. The model never writes PDF or Word bytes, so a file is always well formed and always in the chosen design.
+
+A document is stored as its content plus its design, not as a file. Every format is drawn from that when it is
+asked for, so changing the design later changes every format at once.
+
+| Format | File | Notes |
+| --- | --- | --- |
+| PDF | `.pdf` | Paged, with a repeating table header, page numbers and an optional cover |
+| Word | `.docx` | Real headings, tables and embedded charts |
+| Excel | `.xlsx` | An overview sheet, one styled sheet per table (frozen header, filter, real numbers) and a sheet per chart |
+| CSV | `.csv` | Tables only, UTF-8 with a BOM so Excel opens it correctly, formula safe |
+| HTML | `.html` | One self contained page with dark mode and print styles |
+| Markdown, text, JSON | `.md` `.txt` `.json` | For notes, plain mail and other programs |
+| Image | `.png` `.jpg` `.svg` | The pages as a picture. PNG and JPG need the Java graphics libraries, see Deploy |
+
+**Choosing the look.** There are ten designs: `garbigo`, `classic`, `modern`, `minimal`, `ledger`, `bold`, `ocean`,
+`sunrise`, `midnight` and `terminal`. The first six match the export themes in the Garbigo app. A person can pick one,
+or describe what they want ("dark and serious, serif, with a cover page") and the assistant turns that into a design:
+theme, accent colour, font, layout, table look, orientation, cover page and page numbers. The chat card has a design
+picker that redraws the preview straight away. A person can also save a standing look in their own settings.
+
+Documents are kept for `documents.retentionDays` (30 by default), at most `documents.maxPerUser`, and are visible only to the
+person they were made for.
+
+### Email
+
+The assistant can send an email for the person, with documents attached in any format. It uses four styled HTML
+layouts (`letter`, `document`, `report`, `notice`), each with a plain text twin for mail apps that do not show HTML. The
+colours follow the person's document design, and dark mode is supported.
+
+* **The mail account is the one auth-service uses.** The same variable names are read: `MAIL_HOST`, `MAIL_PORT`,
+  `MAIL_USERNAME` (or `GMAIL_USERNAME`), `MAIL_PASSWORD` (or `GMAIL_PASSWORD`) and `MAIL_HELO_NAME`. Give this service the same
+  values. If an administrator changed the mail account from the auth-service dashboard, that change lives in the auth
+  database and is not read here, so set the variables on this service as well. A Gmail app password with spaces is accepted.
+* **Always asks first.** `send_email` shows a card with the exact recipients, subject and message. Nothing is sent
+  until the person presses Confirm. The "Email this" button on a document card is the person's own action and sends at once.
+* **Rules the administrator controls:** which roles may send, which roles may write to other people (the rest can
+  only email themselves), allowed and blocked domains, most recipients, a daily limit, the largest attachment, the
+  sender name, a subject prefix and a footer note.
+* **Always honest.** Every email says "Sent with Garbigo AI on behalf of NAME", and Reply-To is the person, so a reply goes to them.
+* Every send, and every failure, is written to `ai_email_log` for 180 days. An administrator can read it and can send a test email.
+
+### Settings
+
+* **Personal settings** (`/ai/settings`): document design, brand name and footer, default file format, email style
+  and signature, tone, language, notes about the person, and how the chat looks. The assistant also reads and changes
+  these when asked ("always use the ledger design for my reports").
+* **Administrator settings** (`/ai/admin/settings`): about 40 switches in groups: general (on or off, a maintenance
+  message, the assistant's name and greeting), model (answer length, tool rounds, history, house rules added to the
+  prompt), access (roles, tools, who may make documents, whether money tools are on), limits, documents and email.
+  They apply within seconds, without a restart.
+* Both screens are drawn by the app from the field list the service returns, so a new setting appears in the app
+  without an app update.
+* **The environment still wins.** Values from `.env` are the starting point, and a hard switch such as `AI_ENABLED=false`
+  or `AI_MONEY_TOOLS_ENABLED=false` cannot be turned back on from the settings screen. The model and its key are not
+  changed at runtime.
+
 ## Security
 
 <p align="center">
@@ -358,6 +425,24 @@ All routes under `/ai` need `Authorization: Bearer <token>` from auth-service. W
 | `GET` | `/ai/conversations/{id}` | One chat, with any change still waiting |
 | `DELETE` | `/ai/conversations/{id}` | Delete a chat |
 | `DELETE` | `/ai/conversations` | Delete all my chats |
+| `GET` | `/ai/documents` | My documents |
+| `GET` | `/ai/documents/formats` | The file types that can be downloaded right now |
+| `GET` | `/ai/documents/{id}` | One document |
+| `GET` | `/ai/documents/{id}/download` | `?format=pdf` and optionally `&theme=&accent=&font=` to see another look. Returns the file |
+| `GET` | `/ai/documents/{id}/preview` | `?width=420`. The first page as a PNG |
+| `POST` | `/ai/documents/{id}/restyle` | `{theme?, design?}`. Saves a new look |
+| `POST` | `/ai/documents/{id}/email` | `{to[], subject?, body?, template?, formats?, copyMe?}`. Sends it |
+| `DELETE` | `/ai/documents/{id}` | Delete a document |
+| `GET` | `/ai/settings` | My settings, with the fields, designs and formats the app draws the screen from |
+| `PUT` | `/ai/settings` | `{changes}`. A null value goes back to the default |
+| `DELETE` | `/ai/settings` | Reset my settings |
+| `GET` | `/ai/admin/settings` | Administrators only. All settings, with the fields |
+| `PUT` | `/ai/admin/settings` | Administrators only. `{changes}` |
+| `DELETE` | `/ai/admin/settings` | Administrators only. Back to the defaults |
+| `GET` | `/ai/admin/tools` | Administrators only. Every tool, for the access settings |
+| `GET` | `/ai/admin/mail` | Administrators only. Is the mail account set up (never shows the password) |
+| `POST` | `/ai/admin/mail/test` | Administrators only. `{to?}`. Sends a test email |
+| `GET` | `/ai/admin/emails` | Administrators only. The email log |
 | `GET` | `/ai/admin/audit` | Administrators only. `?event=&userId=&limit=` |
 | `GET` | `/ai/admin/summary` | Administrators only. Recent event counts |
 
@@ -426,6 +511,12 @@ Everything is an environment variable (or a line in `.env`). The template is [`.
 | `AI_MAX_TOOL_ROUNDS` | `6` | Most model and tool rounds for one message |
 | `AI_ALLOWED_ORIGINS` | `http://localhost:*,http://127.0.0.1:*` | CORS list for Flutter web. Mobile and desktop send no origin |
 | `AI_DEFAULT_TIMEZONE` | `Africa/Nairobi` | Used when the app sends none |
+| `MAIL_HOST` | `smtp.gmail.com` | Mail server. Use the same value as auth-service |
+| `MAIL_PORT` | `587` | `587` (STARTTLS) or `465` (SSL) |
+| `MAIL_USERNAME` | none | Mail account. `GMAIL_USERNAME` also works |
+| `MAIL_PASSWORD` | none | Mail password or app password. `GMAIL_PASSWORD` also works. Never commit it |
+| `MAIL_FROM` | the user name | Sender address when `MAIL_USERNAME` is not an address |
+| `MAIL_HELO_NAME` | `garbigo-ai` | Name given to the mail server when connecting |
 | `AI_CONSOLE_ENABLED` | `true` | The page at `/console`. Set `false` in production |
 | `AI_CONSOLE_CONNECT_SRC` | `http://localhost:* http://127.0.0.1:*` | Extra addresses the console may call |
 
@@ -551,8 +642,13 @@ garbigo-ai-service
     └── java/com/garbigo/ai
         ├── GarbigoAiServiceApplication
         ├── config           AiProperties, LlmConfig, SecurityConfig
+        ├── doc              the document engine: layout, PDF, Word, Excel, CSV, HTML, image and text writers, designs
+        ├── document         stored documents, their service and the download details
+        ├── mail             email sending, the HTML templates, the mail log
+        ├── settings         personal and administrator settings, with the schema the app draws screens from
         ├── constant         Roles
-        ├── controller       ChatController, AdminAiController, HealthController, ConsoleController
+        ├── controller       ChatController, DocumentController, SettingsController, AdminSettingsController,
+        │                    AdminAiController, HealthController, ConsoleController
         ├── dto              ChatRequest, DecisionRequest, ChatResult, StatusResponse, ToolInfo,
         │                    ConversationSummary, ConversationDetail
         ├── enums            Risk, Target, ActionStatus
@@ -564,8 +660,8 @@ garbigo-ai-service
         ├── security         JwtAuthFilter, JwtService, UserDirectory, AuthenticatedUser
         ├── service          AgentService, ConversationService, PendingActionService, AuditService,
         │                    RateLimiter, SystemPrompt
-        ├── tools            ToolCatalog, ToolRegistry, ToolExecutor, ToolSpec, ToolBuilder,
-        │                    ArgValidator, Schema, ToolOutcome
+        ├── tools            ToolCatalog, AssistantTools, ToolRegistry, ToolExecutor, ToolSpec, ToolBuilder,
+        │                    ArgValidator, Schema, ToolOutcome, ToolContext, internal/ (document, email and settings tools)
         └── util             Json, Redactor, Suggestions
 ```
 

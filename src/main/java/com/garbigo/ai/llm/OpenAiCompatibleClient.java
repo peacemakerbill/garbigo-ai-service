@@ -55,6 +55,11 @@ public class OpenAiCompatibleClient implements LlmClient {
 
     @Override
     public LlmResult complete(String system, List<LlmMessage> messages, List<Map<String, Object>> tools) {
+        return complete(system, messages, tools, config.maxTokens());
+    }
+
+    @Override
+    public LlmResult complete(String system, List<LlmMessage> messages, List<Map<String, Object>> tools, int maxTokens) {
         if (!configured()) {
             throw new LlmException("The assistant is not set up yet. Ask an administrator to add the AI key.", 503);
         }
@@ -71,7 +76,7 @@ public class OpenAiCompatibleClient implements LlmClient {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", config.model());
         body.put("messages", wire);
-        body.put("max_tokens", config.maxTokens());
+        body.put("max_tokens", maxTokens);
         if (config.sendsTemperature()) {
             body.put("temperature", config.temperature());
         }

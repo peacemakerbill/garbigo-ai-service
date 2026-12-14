@@ -65,6 +65,24 @@ public final class Schema {
         return add(name, req, p);
     }
 
+    /** A list of free form objects, for content the model composes itself, such as the blocks of a document. */
+    public Schema freeList(String name, String description, boolean req, int maxItems) {
+        Map<String, Object> p = prop("array", description);
+        Map<String, Object> items = new LinkedHashMap<>();
+        items.put("type", "object");
+        items.put("additionalProperties", true);
+        p.put("items", items);
+        p.put("maxItems", maxItems);
+        return add(name, req, p);
+    }
+
+    /** One free form object, for example a design with a few optional fields. */
+    public Schema freeObject(String name, String description, boolean req) {
+        Map<String, Object> p = prop("object", description);
+        p.put("additionalProperties", true);
+        return add(name, req, p);
+    }
+
     public Schema object(String name, String description, boolean req, Schema nested) {
         Map<String, Object> p = nested.build();
         p.put("description", description);

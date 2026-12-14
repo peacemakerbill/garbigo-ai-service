@@ -42,7 +42,7 @@ garbigo:
       model: ${AI_MODEL:claude-sonnet-5-5}
       # Leave empty for the provider default. Needed for Gemini, Groq, OpenRouter and Ollama.
       base-url: ${AI_BASE_URL:}
-      max-tokens: ${AI_MAX_TOKENS:1800}
+      max-tokens: ${AI_MAX_TOKENS:3000}
       # Empty means the field is not sent. Some models (claude-sonnet-5-5) reject it. Set a number only for models that accept it.
       temperature: ${AI_TEMPERATURE:}
       timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
@@ -73,6 +73,16 @@ garbigo:
       # false removes every tool that moves money, leaving the assistant read only for wallets.
       money-tools-enabled: ${AI_MONEY_TOOLS_ENABLED:true}
       default-timezone: ${AI_DEFAULT_TIMEZONE:Africa/Nairobi}
+
+    mail:
+      # The same mail account auth-service uses, so the assistant can send email. Leave the user name and password empty to switch email off.
+      host: ${MAIL_HOST:smtp.gmail.com}
+      port: ${MAIL_PORT:587}
+      username: ${MAIL_USERNAME:${GMAIL_USERNAME:}}
+      password: ${MAIL_PASSWORD:${GMAIL_PASSWORD:}}
+      helo-name: ${MAIL_HELO_NAME:garbigo-ai}
+      # Only needed when the user name is not an email address.
+      from: ${MAIL_FROM:}
 
     console:
       # The test page at /console, a small stand in for the app. Set false in production.

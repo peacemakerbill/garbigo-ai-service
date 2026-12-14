@@ -1,5 +1,7 @@
 package com.garbigo.ai.dto;
 
+import com.garbigo.ai.document.DocInfo;
+
 import java.util.List;
 
 /** What a chat turn or a decision on an action gives back to the app. */
@@ -10,7 +12,8 @@ public record ChatResult(
         PendingView pending,
         List<Step> steps,
         List<String> screens,
-        ActionResult action) {
+        ActionResult action,
+        List<DocInfo> documents) {
 
     /** A tool the assistant used on the way, shown as a small chip in the app. */
     public record Step(String tool, String label, boolean ok) {

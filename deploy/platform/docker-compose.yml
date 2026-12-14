@@ -41,7 +41,7 @@ services:
       # Settings with a starting value
       - MAIL_HOST=${MAIL_HOST:-smtp.gmail.com}
       - MAIL_PORT=${MAIL_PORT:-587}
-      - MAIL_HELO_NAME=${MAIL_HELO_NAME:-garbigo-auth}
+      - MAIL_HELO_NAME=${AUTH_MAIL_HELO_NAME:-garbigo-auth}
       - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
       - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:-}
       - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:-}
@@ -446,6 +446,9 @@ services:
     image: ghcr.io/peacemakerbill/garbigo-ai-service:${GARBIGO_TAG:-production}
     environment:
       - SERVICE_URL_AI_8085
+      # Needed
+      - MAIL_USERNAME=${MAIL_USERNAME:?}
+      - MAIL_PASSWORD=${MAIL_PASSWORD:?}
       # Wired to the other parts of the stack
       - MONGODB_URI=${AI_MONGODB_URI:-mongodb://mongo:27017/garbigo_ai}
       - JWT_SECRET=${SERVICE_REALBASE64_32_JWT}
@@ -459,8 +462,8 @@ services:
       - AI_API_KEY=${AI_API_KEY:-}
       - AI_MODEL=${AI_MODEL:-claude-sonnet-5-5}
       - AI_BASE_URL=${AI_BASE_URL:-}
-      - AI_MAX_TOKENS=${AI_MAX_TOKENS:-1800}
-      - AI_TEMPERATURE=${AI_TEMPERATURE:-0.2}
+      - AI_MAX_TOKENS=${AI_MAX_TOKENS:-3000}
+      - AI_TEMPERATURE=${AI_TEMPERATURE:-}
       - AI_TIMEOUT_SECONDS=${AI_TIMEOUT_SECONDS:-60}
       - AI_SERVICE_TIMEOUT_SECONDS=${AI_SERVICE_TIMEOUT_SECONDS:-25}
       - AI_MESSAGES_PER_MINUTE=${AI_MESSAGES_PER_MINUTE:-12}
@@ -476,6 +479,10 @@ services:
       - AI_DISABLED_TOOLS=${AI_DISABLED_TOOLS:-}
       - AI_MONEY_TOOLS_ENABLED=${AI_MONEY_TOOLS_ENABLED:-true}
       - AI_DEFAULT_TIMEZONE=${AI_DEFAULT_TIMEZONE:-Africa/Nairobi}
+      - MAIL_HOST=${MAIL_HOST:-smtp.gmail.com}
+      - MAIL_PORT=${MAIL_PORT:-587}
+      - MAIL_HELO_NAME=${AI_MAIL_HELO_NAME:-garbigo-ai}
+      - MAIL_FROM=${MAIL_FROM:-}
       - AI_CONSOLE_ENABLED=${AI_CONSOLE_ENABLED:-true}
       - AI_CONSOLE_CONNECT_SRC=${AI_CONSOLE_CONNECT_SRC:-http://localhost:* http://127.0.0.1:*}
     depends_on:

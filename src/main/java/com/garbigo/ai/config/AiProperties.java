@@ -16,14 +16,15 @@ public record AiProperties(
         @DefaultValue Services services,
         @DefaultValue Limits limits,
         @DefaultValue Security security,
-        @DefaultValue Console console) {
+        @DefaultValue Console console,
+        @DefaultValue Mail mail) {
 
     public record Llm(
             @DefaultValue("anthropic") String provider,
             @DefaultValue("") String apiKey,
             @DefaultValue("claude-sonnet-5-5") String model,
             @DefaultValue("") String baseUrl,
-            @DefaultValue("1800") int maxTokens,
+            @DefaultValue("3000") int maxTokens,
             Double temperature,
             @DefaultValue("60") int timeoutSeconds) {
 
@@ -57,6 +58,25 @@ public record AiProperties(
             @DefaultValue("12000") int maxToolResultChars,
             @DefaultValue("30") int historyMessages,
             @DefaultValue("300") int pendingTtlSeconds) {
+    }
+
+    /**
+     * Where email goes out. These are the same variables auth-service reads, with the same names, so one set of values
+     * works for both. The password may have quotes or spaces in it, see MailCredentials.
+     */
+    public record Mail(
+            @DefaultValue("smtp.gmail.com") String host,
+            @DefaultValue("587") int port,
+            @DefaultValue("") String username,
+            @DefaultValue("") String password,
+            @DefaultValue("garbigo-ai") String heloName,
+            @DefaultValue("") String from) {
+
+        public boolean configured() {
+            return host != null && !host.isBlank()
+                    && !com.garbigo.ai.mail.MailCredentials.cleanUsername(username).isEmpty()
+                    && !com.garbigo.ai.mail.MailCredentials.passwordCandidates(password, host).isEmpty();
+        }
     }
 
     /** The built in test console at /console. Switch it off in production. */

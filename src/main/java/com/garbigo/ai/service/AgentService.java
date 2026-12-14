@@ -2,6 +2,7 @@ package com.garbigo.ai.service;
 
 import com.garbigo.ai.config.AiProperties;
 import com.garbigo.ai.dto.ChatResult;
+import com.garbigo.ai.document.DocInfo;
 import com.garbigo.ai.enums.ActionStatus;
 import com.garbigo.ai.enums.Risk;
 import com.garbigo.ai.exception.ApiException;
@@ -14,7 +15,10 @@ import com.garbigo.ai.llm.LlmClient;
 import com.garbigo.ai.model.Conversation;
 import com.garbigo.ai.model.PendingAction;
 import com.garbigo.ai.security.AuthenticatedUser;
+import com.garbigo.ai.settings.SettingsService;
 import com.garbigo.ai.tools.ArgValidator;
+import com.garbigo.ai.tools.AssistantTools;
+import com.garbigo.ai.tools.ToolContext;
 import com.garbigo.ai.tools.ToolExecutor;
 import com.garbigo.ai.tools.ToolOutcome;
 import com.garbigo.ai.tools.ToolRegistry;
@@ -25,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -57,10 +62,11 @@ public class AgentService {
     private final PendingActionService pendingActions;
     private final AuditService audit;
     private final RateLimiter limiter;
+    private final SettingsService settings;
 
     public AgentService(AiProperties props, LlmClient llm, ToolRegistry registry, ToolExecutor executor,
                         ConversationService conversations, PendingActionService pendingActions, AuditService audit,
-                        RateLimiter limiter) {
+                        RateLimiter limiter, SettingsService settings) {
         this.props = props;
         this.llm = llm;
         this.registry = registry;
@@ -69,6 +75,7 @@ public class AgentService {
         this.pendingActions = pendingActions;
         this.audit = audit;
         this.limiter = limiter;
+        this.settings = settings;
     }
 
     // a message from the person
@@ -79,9 +86,9 @@ public class AgentService {
         if (message.isEmpty()) {
             throw ApiException.badRequest("Please type a message.");
         }
-        if (message.length() > props.limits().maxMessageChars()) {
-            throw ApiException.badRequest("That message is too long. Please keep it under "
-                    + props.limits().maxMessageChars() + " characters.");
+        int maxChars = settings.integer("model.maxMessageChars");
+        if (message.length() > maxChars) {
+            throw ApiException.badRequest("That message is too long. Please keep it under " + maxChars + " characters.");
         }
         try {
             limiter.checkMessage(user.id());
@@ -112,7 +119,7 @@ public class AgentService {
         conversations.append(conversation, "user", blocks);
         audit.record(user, conversation.id(), AuditService.CHAT, null, null, "ok");
 
-        return runLoop(user, conversation, timezone, new ArrayList<>(), new ArrayList<>(), null);
+        return runLoop(user, conversation, timezone, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), null);
     }
 
     // the person decides on a change
@@ -126,7 +133,7 @@ public class AgentService {
                 .orElseThrow(() -> ApiException.notFound("That chat was not found."));
 
         ToolSpec spec = registry.find(action.tool())
-                .filter(s -> s.allowedFor(user.role()) && registry.roleEnabled(user.role())).orElse(null);
+                .filter(s -> registry.usable(s, user.role())).orElse(null);
 
         if (approve) {
             if (Risk.MONEY.name().equals(action.risk()) && !acknowledged) {
@@ -155,6 +162,7 @@ public class AgentService {
         List<Map<String, Object>> blocks = new ArrayList<>(Json.blocks(taken.siblingResultsJson()));
         List<ChatResult.Step> steps = new ArrayList<>();
         List<String> screens = new ArrayList<>();
+        List<DocInfo> documents = new ArrayList<>();
         ChatResult.ActionResult actionResult;
         String fallback;
 
@@ -171,7 +179,8 @@ public class AgentService {
             } else {
                 try {
                     Map<String, Object> checked = ArgValidator.validate(spec, args, ToolExecutor.pathArgs(spec));
-                    outcome = executor.run(spec, checked, user);
+                    outcome = executor.run(spec, checked, user, new ToolContext(conversation.id(),
+                            conversations.lastSeq(conversation), timezone, new HashMap<>()));
                 } catch (InvalidArgumentsException e) {
                     outcome = ToolOutcome.failure(400, e.getMessage());
                 }
@@ -184,6 +193,7 @@ public class AgentService {
             if (outcome.screen() != null) {
                 screens.add(outcome.screen());
             }
+            documents.addAll(outcome.documents());
             blocks.add(toolResult(taken.toolUseId(), guard(outcome.text(), user, conversation.id(), taken.tool()), !outcome.ok()));
             actionResult = new ChatResult.ActionResult(actionId, taken.tool(), outcome.ok(),
                     outcome.ok() ? ActionStatus.DONE.name() : ActionStatus.FAILED.name());
@@ -192,26 +202,31 @@ public class AgentService {
 
         conversations.append(conversation, "user", blocks);
         try {
-            return runLoop(user, conversation, timezone, steps, screens, actionResult);
+            return runLoop(user, conversation, timezone, steps, screens, documents, actionResult);
         } catch (LlmException e) {
             // The change itself already happened. Never lose that fact because the model could not write the wrap up.
             log.warn("Model failed after action {}: {}", actionId, e.getMessage());
-            return new ChatResult(conversation.id(), conversation.title(), fallback, null, steps, screens, actionResult);
+            return new ChatResult(conversation.id(), conversation.title(), fallback, null, steps, screens, actionResult, documents);
         }
     }
 
     // the loop
 
     private ChatResult runLoop(AuthenticatedUser user, Conversation conversation, String timezone,
-                               List<ChatResult.Step> steps, List<String> screens, ChatResult.ActionResult actionResult) {
+                               List<ChatResult.Step> steps, List<String> screens, List<DocInfo> documents,
+                               ChatResult.ActionResult actionResult) {
         List<ToolSpec> allowed = registry.forRole(user.role());
         List<Map<String, Object>> definitions = registry.definitionsFor(user.role());
-        String system = SystemPrompt.build(user, timezone == null || timezone.isBlank()
-                ? props.security().defaultTimezone() : timezone, allowed.size());
+        String zone = timezone == null || timezone.isBlank() ? props.security().defaultTimezone() : timezone;
+        String system = SystemPrompt.build(user, zone, allowed.size(), extras(user, allowed));
+        int maxTokens = settings.integer("model.maxTokens");
+        int maxRounds = settings.integer("model.maxToolRounds");
+        // The full answers of read tools in this turn, so a document can fill its tables from them.
+        Map<String, Object> wholeResults = new HashMap<>();
 
-        for (int round = 0; round < props.limits().maxToolRounds(); round++) {
+        for (int round = 0; round < maxRounds; round++) {
             List<LlmMessage> history = repair(conversations.history(conversation));
-            LlmResult result = llm.complete(system, history, definitions);
+            LlmResult result = llm.complete(system, history, definitions, maxTokens);
 
             List<Map<String, Object>> blocks = keepUseful(result.content());
             if (!blocks.isEmpty()) {
@@ -220,11 +235,22 @@ public class AgentService {
             List<Map<String, Object>> toolUses = blocks.stream().filter(b -> "tool_use".equals(b.get("type"))).toList();
             String said = textOf(blocks);
 
+            if (!toolUses.isEmpty() && "max_tokens".equals(result.stopReason())) {
+                // The answer was cut off in the middle of a tool call, so its arguments cannot be trusted.
+                List<Map<String, Object>> cut = new ArrayList<>();
+                for (Map<String, Object> use : toolUses) {
+                    cut.add(toolResult(String.valueOf(use.get("id")), "Your answer was cut off because it was too long, so "
+                            + "nothing was done. Make it shorter. For a document with a long table, call the read tool first and "
+                            + "give the table a source instead of writing every row.", true));
+                }
+                conversations.append(conversation, "user", cut);
+                continue;
+            }
             if (toolUses.isEmpty() || !"tool_use".equals(result.stopReason())) {
                 if (said.isBlank()) {
                     said = "I could not put an answer together. Please try again.";
                 }
-                return new ChatResult(conversation.id(), conversation.title(), said, null, steps, screens, actionResult);
+                return new ChatResult(conversation.id(), conversation.title(), said, null, steps, screens, actionResult, documents);
             }
 
             List<Map<String, Object>> results = new ArrayList<>();
@@ -238,7 +264,7 @@ public class AgentService {
                 Map<String, Object> rawArgs = asMap(use.get("input"));
 
                 ToolSpec spec = registry.find(name)
-                        .filter(s -> s.allowedFor(user.role()) && registry.roleEnabled(user.role())).orElse(null);
+                        .filter(s -> registry.usable(s, user.role())).orElse(null);
                 if (spec == null) {
                     audit.record(user, conversation.id(), AuditService.DENIED, name, rawArgs, "no such tool for role");
                     results.add(toolResult(useId, "There is no tool called " + name + " for this person. "
@@ -254,6 +280,11 @@ public class AgentService {
                 }
 
                 if (spec.risk().needsConfirmation()) {
+                    String problem = executor.precheck(spec, args, user);
+                    if (problem != null) {
+                        results.add(toolResult(useId, problem, true));
+                        continue;
+                    }
                     if (deferredUse == null) {
                         deferredUse = use;
                         deferredSpec = spec;
@@ -265,10 +296,15 @@ public class AgentService {
                     continue;
                 }
 
-                ToolOutcome outcome = executor.run(spec, args, user);
+                ToolOutcome outcome = executor.run(spec, args, user,
+                        new ToolContext(conversation.id(), conversations.lastSeq(conversation), zone, wholeResults));
                 steps.add(new ChatResult.Step(name, humanise(name), outcome.ok()));
                 if (outcome.screen() != null) {
                     screens.add(outcome.screen());
+                }
+                documents.addAll(outcome.documents());
+                if (outcome.ok() && outcome.full() != null) {
+                    wholeResults.put(name, outcome.full());
                 }
                 audit.record(user, conversation.id(),
                         spec.risk() == Risk.READ ? AuditService.TOOL_READ : AuditService.ACTION_EXECUTED, name, args,
@@ -283,20 +319,34 @@ public class AgentService {
                         deferredSpec.risk().name());
                 String lead = said.isBlank() ? "Please check this and confirm." : said;
                 return new ChatResult(conversation.id(), conversation.title(), lead, pendingActions.view(proposed),
-                        steps, screens, actionResult);
+                        steps, screens, actionResult, documents);
             }
             conversations.append(conversation, "user", results);
         }
         return new ChatResult(conversation.id(), conversation.title(),
                 "That needed more steps than I can take in one go. Tell me what to carry on with.",
-                null, steps, screens, actionResult);
+                null, steps, screens, actionResult, documents);
     }
 
     // helpers
 
+    /** The administrators' live settings and the person's own, as extra lines for the system prompt. */
+    private SystemPrompt.Extras extras(AuthenticatedUser user, List<ToolSpec> allowed) {
+        Map<String, Object> mine = settings.userValues(user.id());
+        boolean documents = allowed.stream().anyMatch(t -> t.name().equals(AssistantTools.CREATE_DOCUMENT));
+        boolean email = allowed.stream().anyMatch(t -> t.name().equals(AssistantTools.SEND_EMAIL));
+        return new SystemPrompt.Extras(settings.text("model.answerStyle"), settings.text("model.promptAddendum"),
+                String.valueOf(mine.get("ai.tone")), String.valueOf(mine.get("ai.language")), String.valueOf(mine.get("ai.about")),
+                String.valueOf(mine.get("doc.designNotes")), String.valueOf(mine.get("doc.theme")), documents, email);
+    }
+
     private void ensureAvailable(AuthenticatedUser user) {
         if (!props.enabled()) {
             throw ApiException.unavailable("Garbigo AI is switched off right now.");
+        }
+        if (!settings.bool("general.enabled")) {
+            String note = settings.text("general.maintenanceMessage");
+            throw ApiException.unavailable(note.isBlank() ? "Garbigo AI is switched off right now." : note);
         }
         if (!registry.roleEnabled(user.role())) {
             throw ApiException.unavailable("Garbigo AI is not available for your role.");

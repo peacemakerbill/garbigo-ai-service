@@ -31,9 +31,9 @@ RUN ./mvnw -B -q -DskipTests package \
 # Runtime
 FROM eclipse-temurin:21-jre-jammy
 
-# curl is used by the health check. The "garbigo" user runs the service.
+# curl is used by the health check. It also installs fontconfig, fonts-dejavu-core for the service itself. The "garbigo" user runs the service.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl \
+ && apt-get install -y --no-install-recommends curl fontconfig fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 garbigo \
  && useradd --system --uid 10001 --gid garbigo --home-dir /app --shell /usr/sbin/nologin garbigo \

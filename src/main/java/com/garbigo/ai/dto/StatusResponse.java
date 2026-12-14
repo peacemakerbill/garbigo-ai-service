@@ -11,5 +11,9 @@ public record StatusResponse(
         int toolCount,
         boolean moneyTools,
         List<String> suggestions,
-        String notice) {
+        String notice,
+        String assistantName,
+        String greeting,
+        boolean documents,
+        boolean email) {
 }

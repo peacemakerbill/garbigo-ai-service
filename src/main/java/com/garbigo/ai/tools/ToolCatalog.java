@@ -67,6 +67,7 @@ public final class ToolCatalog {
         staffDashboards(out);
         staffPeople(out);
         staffFinance(out);
+        out.addAll(AssistantTools.all());
         return out;
     }
 

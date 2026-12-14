@@ -38,8 +38,41 @@
     {
       "name": "garbigo.ai.llm.max-tokens",
       "type": "java.lang.Integer",
-      "description": "Most tokens the model may write in one answer. Set with AI_MAX_TOKENS.",
-      "defaultValue": 1800
+      "description": "Most tokens the model may write in one answer. Documents need room, so the default is 3000. Set with AI_MAX_TOKENS.",
+      "defaultValue": 3000
+    },
+    {
+      "name": "garbigo.ai.mail.host",
+      "type": "java.lang.String",
+      "description": "The mail server. Use the same value as auth-service. Set with MAIL_HOST.",
+      "defaultValue": "smtp.gmail.com"
+    },
+    {
+      "name": "garbigo.ai.mail.port",
+      "type": "java.lang.Integer",
+      "description": "The mail server port, 587 for STARTTLS or 465 for SSL. Set with MAIL_PORT.",
+      "defaultValue": 587
+    },
+    {
+      "name": "garbigo.ai.mail.username",
+      "type": "java.lang.String",
+      "description": "The mail account. Set with MAIL_USERNAME (GMAIL_USERNAME also works). Empty switches email off."
+    },
+    {
+      "name": "garbigo.ai.mail.password",
+      "type": "java.lang.String",
+      "description": "The mail password or app password. Set with MAIL_PASSWORD (GMAIL_PASSWORD also works). Never commit it."
+    },
+    {
+      "name": "garbigo.ai.mail.helo-name",
+      "type": "java.lang.String",
+      "description": "The name given to the mail server when connecting. Set with MAIL_HELO_NAME.",
+      "defaultValue": "garbigo-ai"
+    },
+    {
+      "name": "garbigo.ai.mail.from",
+      "type": "java.lang.String",
+      "description": "The sender address, needed only when the user name is not an email address. Set with MAIL_FROM."
     },
     {
       "name": "garbigo.ai.llm.temperature",

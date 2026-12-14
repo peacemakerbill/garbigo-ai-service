@@ -1,6 +1,6 @@
 # Everything the assistant can do
 
-The catalog has **146 abilities**. Each one is a fixed call to one Garbigo endpoint, limited to the roles ticked below. The assistant cannot call anything that is not on this page.
+The catalog has **146 abilities**. Each one is a fixed call to one Garbigo endpoint, limited to the roles ticked below. Six more tools are built into the assistant itself and are listed at the end of this page. The assistant cannot call anything that is not on this page.
 
 | Risk | Meaning |
 |:--:|---|
@@ -191,3 +191,20 @@ The source of truth is `ToolCatalog.java`. When you add a tool there, add its ro
 | Money | `reject_withdrawal` | Reject a withdrawal waiting in reconciliation. |  |  | Yes |  | Yes |  |
 | Money | `transfer_money` | Send money from the wallet to another Garbigo user. | Yes | Yes |  |  |  |  |
 | Money | `withdraw_funds` | Take money out of the wallet to M-Pesa, PayPal, a card account or another payout method. | Yes | Yes |  |  |  |  |
+
+## The assistant's own tools
+
+Six more tools are built into the assistant and are not calls to another service. They are written in
+`AssistantTools.java` and run inside this service.
+
+| Risk | Ability | What it does | Client | Collector | Admin | Ops | Finance | Support |
+|:--:|---|---|:--:|:--:|:--:|:--:|:--:|:--:|
+| Auto | `create_document` | Make a document (report, letter, table, charts) in a chosen design. The person downloads it from the chat as PDF, Word, Excel, CSV, HTML, Markdown, text, JSON, SVG, PNG or JPG. | Yes | Yes | Yes | Yes | Yes | Yes |
+| Auto | `restyle_document` | Change the design of a document made earlier without touching its content. | Yes | Yes | Yes | Yes | Yes | Yes |
+| Read | `list_documents` | List the documents made for the person. | Yes | Yes | Yes | Yes | Yes | Yes |
+| Ask | `send_email` | Send an email with documents attached. The card shows the recipients, subject and message first. | Yes | Yes | Yes | Yes | Yes | Yes |
+| Read | `get_my_ai_settings` | Read the person's own assistant settings. | Yes | Yes | Yes | Yes | Yes | Yes |
+| Auto | `update_my_ai_settings` | Change the person's own assistant settings, for example the document design. | Yes | Yes | Yes | Yes | Yes | Yes |
+
+The table shows who has each tool by default. An administrator can narrow it in the AI settings: `access.documentRoles`,
+`email.roles`, `email.externalRoles` and `access.disabledTools`. `send_email` only exists when the mail account is set up.

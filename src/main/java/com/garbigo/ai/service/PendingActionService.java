@@ -95,6 +95,11 @@ public class PendingActionService {
             String label = prefix.isEmpty() ? humanise(e.getKey()) : prefix + " " + humanise(e.getKey()).toLowerCase();
             if (e.getValue() instanceof Map<?, ?> nested) {
                 flatten(label, (Map<String, Object>) nested, out);
+            } else if (e.getValue() instanceof java.util.Collection<?> items) {
+                if (!items.isEmpty()) {
+                    out.add(new ChatResult.Detail(label, items.stream().map(String::valueOf)
+                            .collect(java.util.stream.Collectors.joining(", "))));
+                }
             } else if (e.getValue() != null) {
                 out.add(new ChatResult.Detail(label, String.valueOf(e.getValue())));
             }

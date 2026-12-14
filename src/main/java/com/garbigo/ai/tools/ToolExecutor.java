@@ -37,11 +37,19 @@ public class ToolExecutor {
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)}");
     private static final int MAX_LIST_ITEMS = 40;
 
+    private static final int MAX_FULL_NODES = 400_000;
+
     private final AiProperties props;
     private final RestClient client;
+    private final Map<String, InternalToolHandler> handlers = new LinkedHashMap<>();
 
-    public ToolExecutor(AiProperties props) {
+    public ToolExecutor(AiProperties props, List<InternalToolHandler> internalHandlers) {
         this.props = props;
+        for (InternalToolHandler h : internalHandlers) {
+            for (String name : h.names()) {
+                handlers.put(name, h);
+            }
+        }
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory();
         factory.setReadTimeout(Duration.ofSeconds(props.services().timeoutSeconds()));
         this.client = RestClient.builder().requestFactory(factory).build();
@@ -58,8 +66,12 @@ public class ToolExecutor {
     }
 
     public ToolOutcome run(ToolSpec tool, Map<String, Object> args, AuthenticatedUser user) {
+        return run(tool, args, user, ToolContext.none());
+    }
+
+    public ToolOutcome run(ToolSpec tool, Map<String, Object> args, AuthenticatedUser user, ToolContext context) {
         if (tool.target() == Target.INTERNAL) {
-            return internal(tool, args);
+            return internal(tool, args, user, context);
         }
         String base = baseUrl(tool.target());
         java.util.Set<String> pathNames = pathArgs(tool);
@@ -106,7 +118,7 @@ public class ToolExecutor {
             } else {
                 response = request.retrieve().toEntity(String.class);
             }
-            return ToolOutcome.success(shape(response.getBody()));
+            return ToolOutcome.success(shape(response.getBody())).withFull(whole(response.getBody()));
         } catch (RestClientResponseException e) {
             int status = e.getStatusCode().value();
             log.info("tool={} user={} answered {}", tool.name(), user.id(), status);
@@ -118,12 +130,80 @@ public class ToolExecutor {
         }
     }
 
-    private ToolOutcome internal(ToolSpec tool, Map<String, Object> args) {
+    /** A problem with a tool call that can be seen before the person is asked to confirm it, or null. */
+    public String precheck(ToolSpec tool, Map<String, Object> args, AuthenticatedUser user) {
+        if (tool.target() != Target.INTERNAL) {
+            return null;
+        }
+        InternalToolHandler handler = handlers.get(tool.name());
+        try {
+            return handler == null ? null : handler.precheck(tool.name(), args, user);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private ToolOutcome internal(ToolSpec tool, Map<String, Object> args, AuthenticatedUser user, ToolContext context) {
         if (tool.name().equals("open_screen")) {
             String screen = String.valueOf(args.get("screen"));
             return ToolOutcome.screen(screen, "Opened the " + screen + " screen for the person.");
         }
+        InternalToolHandler handler = handlers.get(tool.name());
+        if (handler != null) {
+            try {
+                return handler.run(tool.name(), args, user, context == null ? ToolContext.none() : context);
+            } catch (RuntimeException e) {
+                log.warn("tool={} user={} failed: {}", tool.name(), user.id(), e.getClass().getSimpleName());
+                return ToolOutcome.failure(500, "That did not work because of a problem on the server. Tell the person and suggest trying again.");
+            }
+        }
         return ToolOutcome.failure(501, "That tool is not available.");
+    }
+
+    /**
+     * The whole answer with secrets removed but nothing cut short, kept in memory for the rest of the turn so a document
+     * can fill its tables from it. Null when the answer is not JSON or is too large to keep.
+     */
+    private Object whole(String raw) {
+        if (raw == null || raw.isBlank() || raw.length() > 12_000_000) {
+            return null;
+        }
+        Object parsed = Json.parse(raw);
+        if (parsed == null) {
+            return null;
+        }
+        int[] budget = {MAX_FULL_NODES};
+        return strip(parsed, 0, budget);
+    }
+
+    private Object strip(Object node, int depth, int[] budget) {
+        if (depth > 10 || budget[0]-- <= 0) {
+            return null;
+        }
+        if (node instanceof Map<?, ?> m) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                String key = String.valueOf(e.getKey());
+                if (!Redactor.isSecretKey(key)) {
+                    out.put(key, strip(e.getValue(), depth + 1, budget));
+                }
+            }
+            return out;
+        }
+        if (node instanceof List<?> list) {
+            List<Object> out = new ArrayList<>();
+            for (Object item : list) {
+                out.add(strip(item, depth + 1, budget));
+                if (budget[0] <= 0) {
+                    break;
+                }
+            }
+            return out;
+        }
+        if (node instanceof String s && s.length() > 2000) {
+            return s.substring(0, 2000);
+        }
+        return node;
     }
 
     private String baseUrl(Target target) {

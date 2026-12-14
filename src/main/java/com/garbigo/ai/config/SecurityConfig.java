@@ -87,7 +87,7 @@ public class SecurityConfig {
     private CorsConfigurationSource corsSource(AiProperties props) {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOriginPatterns(props.security().allowedOrigins());
-        config.setAllowedMethods(List.of("GET", "POST", "DELETE", "OPTIONS"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Client-Timezone"));
         config.setAllowCredentials(false);
         config.setMaxAge(3600L);

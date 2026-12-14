@@ -1,6 +1,6 @@
 package com.garbigo.ai.service;
 
-import com.garbigo.ai.config.AiProperties;
+import com.garbigo.ai.settings.SettingsService;
 import com.garbigo.ai.llm.LlmClient.LlmMessage;
 import com.garbigo.ai.model.Conversation;
 import com.garbigo.ai.model.StoredMessage;
@@ -28,14 +28,21 @@ public class ConversationService {
     private final ConversationRepository conversations;
     private final MessageRepository messages;
     private final MongoTemplate mongo;
-    private final AiProperties props;
+    private final SettingsService settings;
 
     public ConversationService(ConversationRepository conversations, MessageRepository messages, MongoTemplate mongo,
-                               AiProperties props) {
+                               SettingsService settings) {
         this.conversations = conversations;
         this.messages = messages;
         this.mongo = mongo;
-        this.props = props;
+        this.settings = settings;
+    }
+
+    /** The number of the newest message in a chat, 0 for an empty one. Documents note it to appear in place. */
+    public long lastSeq(Conversation conversation) {
+        List<StoredMessage> last = messages.findByConversationIdAndUserIdOrderBySeqDesc(
+                conversation.id(), conversation.userId(), PageRequest.of(0, 1));
+        return last.isEmpty() ? 0 : last.get(0).seq();
     }
 
     public Conversation create(String userId, String role, String firstMessage) {
@@ -82,7 +89,7 @@ public class ConversationService {
     /** The turns the model sees: the most recent ones, starting at a clean boundary. */
     public List<LlmMessage> history(Conversation conversation) {
         List<StoredMessage> latest = new ArrayList<>(messages.findByConversationIdAndUserIdOrderBySeqDesc(
-                conversation.id(), conversation.userId(), PageRequest.of(0, props.limits().historyMessages())));
+                conversation.id(), conversation.userId(), PageRequest.of(0, settings.integer("model.historyMessages"))));
         Collections.reverse(latest);
         // Start on a plain user message so a tool_result is never separated from the tool_use it answers.
         int start = 0;
@@ -111,7 +118,7 @@ public class ConversationService {
                 }
             }
             if (text.length() > 0) {
-                out.add(Map.of("role", m.role(), "text", text.toString(), "at", m.createdAt().toString()));
+                out.add(Map.of("role", m.role(), "text", text.toString(), "at", m.createdAt().toString(), "seq", m.seq()));
             }
         }
         return out;

@@ -20,6 +20,11 @@ public interface LlmClient {
      */
     LlmResult complete(String system, List<LlmMessage> messages, List<Map<String, Object>> tools);
 
+    /** The same, with the longest answer chosen for this call. Providers that cannot do that use their own setting. */
+    default LlmResult complete(String system, List<LlmMessage> messages, List<Map<String, Object>> tools, int maxTokens) {
+        return complete(system, messages, tools);
+    }
+
     /** A conversation turn. role is user or assistant. content holds text, tool_use or tool_result blocks. */
     record LlmMessage(String role, List<Map<String, Object>> content) {
     }

@@ -26,6 +26,16 @@ public class ApiExceptionHandler {
         return reply(e.status(), e.getMessage());
     }
 
+    @ExceptionHandler(com.garbigo.ai.doc.DocumentException.class)
+    ResponseEntity<Map<String, Object>> document(com.garbigo.ai.doc.DocumentException e) {
+        return reply(e.status(), e.getMessage());
+    }
+
+    @ExceptionHandler(com.garbigo.ai.mail.EmailException.class)
+    ResponseEntity<Map<String, Object>> email(com.garbigo.ai.mail.EmailException e) {
+        return reply(e.status(), e.getMessage());
+    }
+
     @ExceptionHandler(LimitExceededException.class)
     ResponseEntity<Map<String, Object>> limited(LimitExceededException e) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)

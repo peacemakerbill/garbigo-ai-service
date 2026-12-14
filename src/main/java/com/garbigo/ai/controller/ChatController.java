@@ -15,6 +15,9 @@ import com.garbigo.ai.model.PendingAction;
 import com.garbigo.ai.security.AuthenticatedUser;
 import com.garbigo.ai.service.AgentService;
 import com.garbigo.ai.service.ConversationService;
+import com.garbigo.ai.document.DocumentService;
+import com.garbigo.ai.settings.SettingsService;
+import com.garbigo.ai.tools.AssistantTools;
 import com.garbigo.ai.service.PendingActionService;
 import com.garbigo.ai.tools.ToolRegistry;
 import com.garbigo.ai.tools.ToolSpec;
@@ -47,15 +50,20 @@ public class ChatController {
     private final ToolRegistry registry;
     private final LlmClient llm;
     private final AiProperties props;
+    private final SettingsService settings;
+    private final DocumentService documents;
 
     public ChatController(AgentService agent, ConversationService conversations, PendingActionService pendingActions,
-                          ToolRegistry registry, LlmClient llm, AiProperties props) {
+                          ToolRegistry registry, LlmClient llm, AiProperties props, SettingsService settings,
+                          DocumentService documents) {
         this.agent = agent;
         this.conversations = conversations;
         this.pendingActions = pendingActions;
         this.registry = registry;
         this.llm = llm;
         this.props = props;
+        this.settings = settings;
+        this.documents = documents;
     }
 
     /** Whether the assistant is ready for this person, and what to offer first. */
@@ -63,22 +71,31 @@ public class ChatController {
     public ResponseEntity<StatusResponse> status(@AuthenticationPrincipal AuthenticatedUser user) {
         boolean roleOn = registry.roleEnabled(user.role());
         String notice = null;
+        boolean switchedOn = props.enabled() && settings.bool("general.enabled");
         if (!props.enabled()) {
             notice = "Garbigo AI is switched off right now.";
+        } else if (!settings.bool("general.enabled")) {
+            String note = settings.text("general.maintenanceMessage");
+            notice = note.isBlank() ? "Garbigo AI is switched off right now." : note;
         } else if (!roleOn) {
             notice = "Garbigo AI is not available for your role.";
         } else if (!llm.configured()) {
             notice = "Garbigo AI is not set up yet. Ask an administrator to add the AI key.";
         }
+        List<ToolSpec> mine = registry.forRole(user.role());
         return noStore(new StatusResponse(
-                props.enabled(),
-                props.enabled() && roleOn && llm.configured(),
+                switchedOn,
+                switchedOn && roleOn && llm.configured(),
                 user.role(),
                 user.name(),
-                registry.forRole(user.role()).size(),
-                props.security().moneyToolsEnabled(),
+                mine.size(),
+                settings.bool("access.moneyTools") && props.security().moneyToolsEnabled(),
                 Suggestions.forRole(user.role()),
-                notice));
+                notice,
+                settings.text("general.assistantName"),
+                settings.text("general.greeting"),
+                mine.stream().anyMatch(t -> t.name().equals(AssistantTools.CREATE_DOCUMENT)),
+                mine.stream().anyMatch(t -> t.name().equals(AssistantTools.SEND_EMAIL))));
     }
 
     /** What the assistant is allowed to do for this person, so nothing it does is a surprise. */
@@ -130,7 +147,8 @@ public class ChatController {
                 c.id(),
                 c.title(),
                 conversations.transcript(c),
-                open.isEmpty() ? null : pendingActions.view(open.get(open.size() - 1))));
+                open.isEmpty() ? null : pendingActions.view(open.get(open.size() - 1)),
+                documents.list(user.id(), c.id(), 100)));
     }
 
     @DeleteMapping("/conversations/{id}")

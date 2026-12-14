@@ -77,7 +77,7 @@ SERVICES = [
          kit=True, urls=['AUTH_SERVICE_URL', 'WALLET_SERVICE_URL'],
          about='The M-Pesa C2B name lookup (Hakikisha) service, fed by wallet service accounts.', store=None),
     dict(key='ai', repo='garbigo-ai-service', name='AI', port=8085, health='/health', db='garbigo_ai', kit=True,
-         urls=['AUTH_SERVICE_URL', 'COLLECTION_SERVICE_URL', 'MESSENGER_SERVICE_URL', 'WALLET_SERVICE_URL'], needs=['AI_API_KEY'],
+         urls=['AUTH_SERVICE_URL', 'COLLECTION_SERVICE_URL', 'MESSENGER_SERVICE_URL', 'WALLET_SERVICE_URL'], needs=['AI_API_KEY'], apt=['fontconfig', 'fonts-dejavu-core'],
          about='The AI assistant for every role: it calls the other services as the signed in user and asks before it moves money or changes data.',
          store=None),
 ]
