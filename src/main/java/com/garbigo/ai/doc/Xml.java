@@ -35,7 +35,7 @@ final class Xml {
     }
 
     /** A zip package. Entries are added in order. */
-    static final class Zip implements AutoCloseable {
+    static final class Zip {
 
         private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         private final ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8);
@@ -61,11 +61,6 @@ final class Xml {
                 throw new IllegalStateException(e);
             }
             return bytes.toByteArray();
-        }
-
-        @Override
-        public void close() {
-            // finish() closes the stream
         }
     }
 }

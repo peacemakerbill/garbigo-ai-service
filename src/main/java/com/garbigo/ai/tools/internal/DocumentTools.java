@@ -1,8 +1,8 @@
 package com.garbigo.ai.tools.internal;
 
-import com.garbigo.ai.doc.DocumentException;
 import com.garbigo.ai.document.DocInfo;
 import com.garbigo.ai.document.DocumentService;
+import com.garbigo.ai.exception.DocumentException;
 import com.garbigo.ai.security.AuthenticatedUser;
 import com.garbigo.ai.tools.AssistantTools;
 import com.garbigo.ai.tools.InternalToolHandler;

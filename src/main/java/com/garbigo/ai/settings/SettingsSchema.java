@@ -98,6 +98,7 @@ public final class SettingsSchema {
             SettingField.list("email.blockedDomains", "Email", "Never these domains", "Example: mailinator.com", List.of(), List.of()),
             SettingField.integer("email.maxAttachmentMb", "Email", "Largest attachment (MB)", "Total of all files on one email.", 10, 1, 25),
             SettingField.text("email.fromName", "Email", "Sender name", "The name people see on the email.", "Garbigo", 40),
+            SettingField.bool("email.showLogo", "Email", "Show the Garbigo logo", "Puts the logo at the top of every email. It travels inside the email, so it shows without loading images.", true),
             SettingField.text("email.supportEmail", "Email", "Support address", "Shown in the email footer so people can ask for help.", "", 120),
             SettingField.text("email.subjectPrefix", "Email", "Subject prefix", "For example [Garbigo]. Added before every subject.", "", 30),
             SettingField.text("email.footerNote", "Email", "Footer note", "Added to the footer of every email.", "", 200),

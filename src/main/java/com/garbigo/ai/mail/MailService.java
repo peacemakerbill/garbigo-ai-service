@@ -3,10 +3,11 @@ package com.garbigo.ai.mail;
 import com.garbigo.ai.config.AiProperties;
 import com.garbigo.ai.doc.Design;
 import com.garbigo.ai.doc.DocFormat;
-import com.garbigo.ai.doc.DocumentException;
 import com.garbigo.ai.doc.DocumentRenderer;
 import com.garbigo.ai.doc.Designs;
 import com.garbigo.ai.document.DocumentService;
+import com.garbigo.ai.exception.DocumentException;
+import com.garbigo.ai.exception.EmailException;
 import com.garbigo.ai.security.AuthenticatedUser;
 import com.garbigo.ai.settings.SettingsService;
 import jakarta.mail.internet.InternetAddress;
@@ -164,7 +165,7 @@ public class MailService {
         EmailTemplates.Built built = EmailTemplates.build(new EmailTemplates.Content(template, subject, clean(req.heading(), 120), body,
                 details(req.details()), clean(req.tone(), 10), user.name() == null || user.name().isBlank() ? "a Garbigo user" : user.name(),
                 user.email(), brand, settings.text("email.supportEmail"), settings.text("email.footerNote"),
-                String.valueOf(userValues.getOrDefault("mail.signature", "")).strip(), shown), design);
+                String.valueOf(userValues.getOrDefault("mail.signature", "")).strip(), shown, showLogo()), design);
 
         String fullSubject = settings.text("email.subjectPrefix").isBlank() ? subject : settings.text("email.subjectPrefix").strip() + " " + subject;
         List<String> cc = new ArrayList<>();
@@ -190,7 +191,7 @@ public class MailService {
         EmailTemplates.Built built = EmailTemplates.build(new EmailTemplates.Content("notice", "Garbigo AI test email", "Email is working",
                 "This is a test message from the Garbigo AI service.\n\nIf you can read it, the mail account is set up correctly and the assistant can send email.",
                 List.of("Mail server: " + props.mail().host() + ":" + props.mail().port(), "Sent from: " + fromAddress()), "success", name,
-                admin.email(), settings.text("documents.brandName"), settings.text("email.supportEmail"), "", "", List.of()), design);
+                admin.email(), settings.text("documents.brandName"), settings.text("email.supportEmail"), "", "", List.of(), showLogo()), design);
         String prefix = settings.text("email.subjectPrefix").isBlank() ? "" : settings.text("email.subjectPrefix").strip() + " ";
         deliver(admin, List.of(lower(address)), List.of(), prefix + "Garbigo AI test email", built, List.of(), "test");
         return new SendResult(true, List.of(lower(address)), List.of(), "Test email sent to " + address + ".");
@@ -202,6 +203,11 @@ public class MailService {
     }
 
     // internals
+
+    /** Whether the Garbigo logo goes on the email: the administrators' switch, and the picture must be in the build. */
+    private boolean showLogo() {
+        return settings.bool("email.showLogo") && BrandLogo.png() != null;
+    }
 
     private record Attachment(String name, String kind, String mime, byte[] bytes) {
     }
@@ -225,6 +231,10 @@ public class MailService {
             helper.setText(built.text(), built.html());
             for (Attachment a : files) {
                 helper.addAttachment(a.name(), new ByteArrayResource(a.bytes()), a.mime());
+            }
+            byte[] logo = BrandLogo.png();
+            if (logo != null && built.html().contains("cid:" + BrandLogo.CID)) {
+                helper.addInline(BrandLogo.CID, new ByteArrayResource(logo), "image/png");
             }
             message.addHeader("X-Garbigo-AI", "sent-on-behalf-of-user");
             sender.send(message);

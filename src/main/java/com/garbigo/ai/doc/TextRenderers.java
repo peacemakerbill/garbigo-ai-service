@@ -424,7 +424,7 @@ final class TextRenderers {
                             Double num = SpecParser.parseNumber(row.get(c));
                             boolean plain = num != null && row.get(c).strip().matches("-?[\\d,]+(\\.\\d+)?") && !row.get(c).strip().matches("-?0\\d+.*")
                                     && row.get(c).replace(",", "").length() < 10;
-                            rec.put(unique(rec, t.columns().get(c)), plain ? (Object) number(num) : row.get(c));
+                            rec.put(unique(rec, t.columns().get(c)), plain ? number(num) : row.get(c));
                         }
                         records.add(rec);
                     }

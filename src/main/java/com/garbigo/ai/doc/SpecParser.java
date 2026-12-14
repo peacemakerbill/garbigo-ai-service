@@ -1,6 +1,7 @@
 package com.garbigo.ai.doc;
 
 import com.garbigo.ai.doc.DocSpec.Block;
+import com.garbigo.ai.exception.DocumentException;
 
 import java.time.Instant;
 import java.time.LocalDate;

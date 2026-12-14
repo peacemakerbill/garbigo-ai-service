@@ -1,5 +1,7 @@
 package com.garbigo.ai.doc;
 
+import com.garbigo.ai.exception.DocumentException;
+
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;

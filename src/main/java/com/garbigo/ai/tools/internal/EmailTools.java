@@ -1,6 +1,6 @@
 package com.garbigo.ai.tools.internal;
 
-import com.garbigo.ai.mail.EmailException;
+import com.garbigo.ai.exception.EmailException;
 import com.garbigo.ai.mail.EmailRequest;
 import com.garbigo.ai.mail.MailService;
 import com.garbigo.ai.security.AuthenticatedUser;
@@ -49,7 +49,6 @@ public class EmailTools implements InternalToolHandler {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private static EmailRequest request(Map<String, Object> a) {
         return new EmailRequest(
                 list(a.get("to")),

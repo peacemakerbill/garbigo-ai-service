@@ -1,7 +1,6 @@
 package com.garbigo.ai.controller;
 
 import com.garbigo.ai.doc.Designs;
-import com.garbigo.ai.dto.ToolInfo;
 import com.garbigo.ai.mail.EmailLog;
 import com.garbigo.ai.mail.MailService;
 import com.garbigo.ai.security.AuthenticatedUser;

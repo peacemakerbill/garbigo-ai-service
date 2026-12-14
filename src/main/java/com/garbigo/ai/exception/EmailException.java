@@ -1,7 +1,9 @@
-package com.garbigo.ai.mail;
+package com.garbigo.ai.exception;
 
 /** An email that cannot be sent, with a reason written for the person or the assistant to read. */
 public class EmailException extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
 
     private final int status;
 

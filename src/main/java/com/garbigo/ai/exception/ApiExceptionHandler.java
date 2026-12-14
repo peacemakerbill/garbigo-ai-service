@@ -26,13 +26,13 @@ public class ApiExceptionHandler {
         return reply(e.status(), e.getMessage());
     }
 
-    @ExceptionHandler(com.garbigo.ai.doc.DocumentException.class)
-    ResponseEntity<Map<String, Object>> document(com.garbigo.ai.doc.DocumentException e) {
+    @ExceptionHandler(DocumentException.class)
+    ResponseEntity<Map<String, Object>> document(DocumentException e) {
         return reply(e.status(), e.getMessage());
     }
 
-    @ExceptionHandler(com.garbigo.ai.mail.EmailException.class)
-    ResponseEntity<Map<String, Object>> email(com.garbigo.ai.mail.EmailException e) {
+    @ExceptionHandler(EmailException.class)
+    ResponseEntity<Map<String, Object>> email(EmailException e) {
         return reply(e.status(), e.getMessage());
     }
 

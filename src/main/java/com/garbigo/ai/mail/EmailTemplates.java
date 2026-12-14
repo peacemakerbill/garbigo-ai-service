@@ -38,7 +38,8 @@ public final class EmailTemplates {
             String supportEmail,
             String footerNote,
             String signature,
-            List<Attached> attachments) {
+            List<Attached> attachments,
+            boolean logo) {
     }
 
     public record Built(String html, String text) {
@@ -94,9 +95,13 @@ public final class EmailTemplates {
         // header
         if (template.equals("letter")) {
             sb.append("<tr><td class=\"pad\" style=\"padding:26px 40px 0 40px;font-family:").append(font).append(";\">")
-                    .append("<div style=\"font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:").append(col(accent)).append(";\">")
-                    .append(esc(c.brand())).append("</div>")
-                    .append("<div style=\"height:3px;width:44px;background:").append(col(accent)).append(";margin-top:10px;border-radius:2px;\"></div></td></tr>");
+                    .append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tr>");
+            if (c.logo()) {
+                sb.append("<td valign=\"middle\" style=\"padding-right:12px;\">").append(logoImg(46, null)).append("</td>");
+            }
+            sb.append("<td valign=\"middle\" style=\"font-family:").append(font).append(";font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:")
+                    .append(col(accent)).append(";\">").append(esc(c.brand())).append("</td></tr></table>")
+                    .append("<div style=\"height:3px;width:44px;background:").append(col(accent)).append(";margin-top:12px;border-radius:2px;\"></div></td></tr>");
             if (!blank(c.heading())) {
                 sb.append("<tr><td class=\"pad\" style=\"padding:20px 40px 0 40px;font-family:").append(font).append(";font-size:22px;line-height:1.3;font-weight:700;color:")
                         .append(ink).append(";\">").append(esc(c.heading())).append("</td></tr>");
@@ -113,8 +118,13 @@ public final class EmailTemplates {
                 };
             };
             sb.append("<tr><td class=\"pad\" style=\"background:").append(col(band)).append(";padding:30px 40px 28px 40px;font-family:").append(font).append(";color:").append(onBand).append(";\">")
-                    .append("<div style=\"font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;opacity:.85;\">").append(esc(c.brand())).append("  ·  ").append(kicker).append("</div>")
-                    .append("<div style=\"font-size:26px;line-height:1.25;font-weight:800;margin-top:8px;\">").append(esc(blank(c.heading()) ? c.subject() : c.heading())).append("</div></td></tr>");
+                    .append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tr>");
+            if (c.logo()) {
+                sb.append("<td valign=\"middle\" style=\"padding-right:12px;\">").append(logoImg(44, onBand)).append("</td>");
+            }
+            sb.append("<td valign=\"middle\" style=\"font-family:").append(font).append(";font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:")
+                    .append(onBand).append(";\">").append(esc(c.brand())).append("  ·  ").append(kicker).append("</td></tr></table>")
+                    .append("<div style=\"font-size:26px;line-height:1.25;font-weight:800;margin-top:14px;\">").append(esc(blank(c.heading()) ? c.subject() : c.heading())).append("</div></td></tr>");
         }
 
         // body
@@ -165,8 +175,11 @@ public final class EmailTemplates {
 
         // footer
         sb.append("<tr><td class=\"pad\" style=\"padding:20px 40px 26px 40px;font-family:").append(font).append(";\">")
-                .append("<div style=\"border-top:1px solid ").append(rule).append(";padding-top:16px;font-size:12.5px;line-height:1.6;color:").append(muted).append(";\">")
-                .append("Sent with Garbigo AI on behalf of <strong style=\"color:").append(ink).append(";\">").append(esc(c.senderName())).append("</strong>");
+                .append("<div style=\"border-top:1px solid ").append(rule).append(";padding-top:16px;font-size:12.5px;line-height:1.6;color:").append(muted).append(";\">");
+        if (c.logo()) {
+            sb.append("<div style=\"margin-bottom:8px;\">").append(logoImg(24, null)).append("</div>");
+        }
+        sb.append("Sent with Garbigo AI on behalf of <strong style=\"color:").append(ink).append(";\">").append(esc(c.senderName())).append("</strong>");
         if (!blank(c.senderEmail())) {
             sb.append(" (").append(esc(c.senderEmail())).append(")");
         }
@@ -181,6 +194,12 @@ public final class EmailTemplates {
         sb.append("<!--[if mso]></td></tr></table><![endif]-->");
         sb.append("</td></tr></table></body></html>");
         return sb.toString();
+    }
+
+    /** The logo, pointing at the picture that travels inside the email. A ring in the band colour keeps it visible on a coloured band. */
+    private static String logoImg(int size, String ring) {
+        return "<img src=\"cid:" + BrandLogo.CID + "\" width=\"" + size + "\" height=\"" + size + "\" alt=\"Garbigo\" style=\"display:block;width:" + size
+                + "px;height:" + size + "px;border:" + (ring == null ? "0" : "2px solid " + ring) + ";border-radius:" + Math.round(size * 0.24) + "px;\">";
     }
 
     /** Paragraphs, bullet lists, bold and links from a few plain text habits. */
