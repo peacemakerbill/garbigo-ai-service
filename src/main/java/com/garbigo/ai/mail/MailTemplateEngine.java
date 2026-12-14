@@ -57,15 +57,6 @@ final class MailTemplateEngine {
     }
 
     private record Scope(Map<String, Object> vars, Scope parent) {
-        boolean has(String key) {
-            for (Scope s = this; s != null; s = s.parent) {
-                if (s.vars.containsKey(key)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         Object get(String key) {
             for (Scope s = this; s != null; s = s.parent) {
                 if (s.vars.containsKey(key)) {
