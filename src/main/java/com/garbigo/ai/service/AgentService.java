@@ -29,13 +29,18 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.regex.Pattern;
 
 /**
@@ -81,6 +86,10 @@ public class AgentService {
     // a message from the person
 
     public ChatResult chat(AuthenticatedUser user, String conversationId, String text, String timezone) {
+        return chat(user, conversationId, text, timezone, ChatEvents.NONE);
+    }
+
+    public ChatResult chat(AuthenticatedUser user, String conversationId, String text, String timezone, ChatEvents events) {
         ensureAvailable(user);
         String message = clean(text);
         if (message.isEmpty()) {
@@ -119,13 +128,18 @@ public class AgentService {
         conversations.append(conversation, "user", blocks);
         audit.record(user, conversation.id(), AuditService.CHAT, null, null, "ok");
 
-        return runLoop(user, conversation, timezone, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), null);
+        return runLoop(user, conversation, timezone, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), null, events);
     }
 
     // the person decides on a change
 
     public ChatResult decide(AuthenticatedUser user, String actionId, boolean approve, boolean acknowledged,
                              String timezone) {
+        return decide(user, actionId, approve, acknowledged, timezone, ChatEvents.NONE);
+    }
+
+    public ChatResult decide(AuthenticatedUser user, String actionId, boolean approve, boolean acknowledged,
+                             String timezone, ChatEvents events) {
         ensureAvailable(user);
         PendingAction action = pendingActions.find(actionId, user.id())
                 .orElseThrow(() -> ApiException.notFound("That request was not found."));
@@ -174,13 +188,16 @@ public class AgentService {
         } else {
             audit.record(user, conversation.id(), AuditService.ACTION_CONFIRMED, taken.tool(), args, "confirmed");
             ToolOutcome outcome;
+            if (spec != null) {
+                events.tool(spec.name(), humanise(spec.name()));
+            }
             if (spec == null) {
                 outcome = ToolOutcome.failure(403, "This action is not allowed for the person's role any more.");
             } else {
                 try {
                     Map<String, Object> checked = ArgValidator.validate(spec, args, ToolExecutor.pathArgs(spec));
                     outcome = executor.run(spec, checked, user, new ToolContext(conversation.id(),
-                            conversations.lastSeq(conversation), timezone, new HashMap<>()));
+                            conversations.lastSeq(conversation), timezone, new ConcurrentHashMap<>()));
                 } catch (InvalidArgumentsException e) {
                     outcome = ToolOutcome.failure(400, e.getMessage());
                 }
@@ -190,6 +207,7 @@ public class AgentService {
                     outcome.ok() ? AuditService.ACTION_EXECUTED : AuditService.ACTION_FAILED, taken.tool(), args,
                     outcome.ok() ? "ok" : "status " + outcome.status());
             steps.add(new ChatResult.Step(taken.tool(), humanise(taken.tool()), outcome.ok()));
+            events.step(steps.get(steps.size() - 1));
             if (outcome.screen() != null) {
                 screens.add(outcome.screen());
             }
@@ -202,7 +220,7 @@ public class AgentService {
 
         conversations.append(conversation, "user", blocks);
         try {
-            return runLoop(user, conversation, timezone, steps, screens, documents, actionResult);
+            return runLoop(user, conversation, timezone, steps, screens, documents, actionResult, events);
         } catch (LlmException e) {
             // The change itself already happened. Never lose that fact because the model could not write the wrap up.
             log.warn("Model failed after action {}: {}", actionId, e.getMessage());
@@ -214,19 +232,24 @@ public class AgentService {
 
     private ChatResult runLoop(AuthenticatedUser user, Conversation conversation, String timezone,
                                List<ChatResult.Step> steps, List<String> screens, List<DocInfo> documents,
-                               ChatResult.ActionResult actionResult) {
+                               ChatResult.ActionResult actionResult, ChatEvents events) {
         List<ToolSpec> allowed = registry.forRole(user.role());
         List<Map<String, Object>> definitions = registry.definitionsFor(user.role());
         String zone = timezone == null || timezone.isBlank() ? props.security().defaultTimezone() : timezone;
         String system = SystemPrompt.build(user, zone, allowed.size(), extras(user, allowed));
         int maxTokens = settings.integer("model.maxTokens");
         int maxRounds = settings.integer("model.maxToolRounds");
+        boolean live = events.streams() && settings.bool("speed.streaming");
+        boolean sideBySide = settings.bool("speed.parallelTools");
+        int keepChars = settings.integer("speed.oldResultChars");
         // The full answers of read tools in this turn, so a document can fill its tables from them.
-        Map<String, Object> wholeResults = new HashMap<>();
+        Map<String, Object> wholeResults = new ConcurrentHashMap<>();
 
         for (int round = 0; round < maxRounds; round++) {
-            List<LlmMessage> history = repair(conversations.history(conversation));
-            LlmResult result = llm.complete(system, history, definitions, maxTokens);
+            List<LlmMessage> history = trimOld(repair(conversations.history(conversation)), keepChars);
+            LlmResult result = live
+                    ? llm.stream(system, history, definitions, maxTokens, events::delta)
+                    : llm.complete(system, history, definitions, maxTokens);
 
             List<Map<String, Object>> blocks = keepUseful(result.content());
             if (!blocks.isEmpty()) {
@@ -244,6 +267,9 @@ public class AgentService {
                             + "give the table a source instead of writing every row.", true));
                 }
                 conversations.append(conversation, "user", cut);
+                if (!said.isBlank()) {
+                    events.reset();
+                }
                 continue;
             }
             if (toolUses.isEmpty() || !"tool_use".equals(result.stopReason())) {
@@ -252,13 +278,20 @@ public class AgentService {
                 }
                 return new ChatResult(conversation.id(), conversation.title(), said, null, steps, screens, actionResult, documents);
             }
+            if (!said.isBlank()) {
+                events.reset();
+            }
 
-            List<Map<String, Object>> results = new ArrayList<>();
+            // One slot per tool call, so the answers go back to the model in the order it asked.
+            List<Map<String, Object>> results = new ArrayList<>(Collections.nCopies(toolUses.size(), null));
+            List<Job> reads = new ArrayList<>();
+            List<Job> others = new ArrayList<>();
             Map<String, Object> deferredUse = null;
             ToolSpec deferredSpec = null;
             Map<String, Object> deferredArgs = null;
 
-            for (Map<String, Object> use : toolUses) {
+            for (int i = 0; i < toolUses.size(); i++) {
+                Map<String, Object> use = toolUses.get(i);
                 String useId = String.valueOf(use.get("id"));
                 String name = String.valueOf(use.get("name"));
                 Map<String, Object> rawArgs = asMap(use.get("input"));
@@ -267,7 +300,7 @@ public class AgentService {
                         .filter(s -> registry.usable(s, user.role())).orElse(null);
                 if (spec == null) {
                     audit.record(user, conversation.id(), AuditService.DENIED, name, rawArgs, "no such tool for role");
-                    results.add(toolResult(useId, "There is no tool called " + name + " for this person. "
+                    results.set(i, toolResult(useId, "There is no tool called " + name + " for this person. "
                             + "Tell them you cannot do that here.", true));
                     continue;
                 }
@@ -275,14 +308,14 @@ public class AgentService {
                 try {
                     args = ArgValidator.validate(spec, rawArgs, ToolExecutor.pathArgs(spec));
                 } catch (InvalidArgumentsException e) {
-                    results.add(toolResult(useId, "Invalid arguments: " + e.getMessage(), true));
+                    results.set(i, toolResult(useId, "Invalid arguments: " + e.getMessage(), true));
                     continue;
                 }
 
                 if (spec.risk().needsConfirmation()) {
                     String problem = executor.precheck(spec, args, user);
                     if (problem != null) {
-                        results.add(toolResult(useId, problem, true));
+                        results.set(i, toolResult(useId, problem, true));
                         continue;
                     }
                     if (deferredUse == null) {
@@ -290,27 +323,28 @@ public class AgentService {
                         deferredSpec = spec;
                         deferredArgs = args;
                     } else {
-                        results.add(toolResult(useId, "Only one change can be prepared at a time. Do this one after "
+                        results.set(i, toolResult(useId, "Only one change can be prepared at a time. Do this one after "
                                 + "the person has decided on the first.", true));
                     }
                     continue;
                 }
-
-                ToolOutcome outcome = executor.run(spec, args, user,
-                        new ToolContext(conversation.id(), conversations.lastSeq(conversation), zone, wholeResults));
-                steps.add(new ChatResult.Step(name, humanise(name), outcome.ok()));
-                if (outcome.screen() != null) {
-                    screens.add(outcome.screen());
-                }
-                documents.addAll(outcome.documents());
-                if (outcome.ok() && outcome.full() != null) {
-                    wholeResults.put(name, outcome.full());
-                }
-                audit.record(user, conversation.id(),
-                        spec.risk() == Risk.READ ? AuditService.TOOL_READ : AuditService.ACTION_EXECUTED, name, args,
-                        outcome.ok() ? "ok" : "status " + outcome.status());
-                results.add(toolResult(useId, guard(outcome.text(), user, conversation.id(), name), !outcome.ok()));
+                Job job = new Job(i, useId, name, spec, args);
+                (spec.risk() == Risk.READ ? reads : others).add(job);
             }
+
+            // Lookups do not depend on each other, so they run side by side. Anything that writes, even harmlessly,
+            // runs afterwards and in order, with the lookups' answers already in hand.
+            ToolContext context = new ToolContext(conversation.id(), conversations.lastSeq(conversation), zone, wholeResults);
+            Map<Integer, ToolOutcome> done = runReads(reads, user, context, events, sideBySide);
+            for (Job job : reads) {
+                finish(job, done.get(job.slot()), user, conversation, results, steps, screens, documents, wholeResults, events);
+            }
+            for (Job job : others) {
+                events.tool(job.name(), humanise(job.name()));
+                finish(job, execute(job, user, context), user, conversation, results, steps, screens, documents,
+                        wholeResults, events);
+            }
+            results.removeIf(java.util.Objects::isNull);
 
             if (deferredUse != null) {
                 PendingAction proposed = pendingActions.propose(user.id(), conversation.id(),
@@ -326,6 +360,115 @@ public class AgentService {
         return new ChatResult(conversation.id(), conversation.title(),
                 "That needed more steps than I can take in one go. Tell me what to carry on with.",
                 null, steps, screens, actionResult, documents);
+    }
+
+    /** One tool call that is ready to run. slot is its place among the model's calls. */
+    private record Job(int slot, String useId, String name, ToolSpec spec, Map<String, Object> args) {
+    }
+
+    private ToolOutcome execute(Job job, AuthenticatedUser user, ToolContext context) {
+        try {
+            return executor.run(job.spec(), job.args(), user, context);
+        } catch (RuntimeException e) {
+            log.warn("tool={} failed: {}", job.name(), e.toString());
+            return ToolOutcome.failure(500, "That lookup failed unexpectedly. Tell the person to try again.");
+        }
+    }
+
+    /** Runs the lookups, side by side when allowed and when there is more than one. Results are keyed by slot. */
+    private Map<Integer, ToolOutcome> runReads(List<Job> reads, AuthenticatedUser user, ToolContext context,
+                                               ChatEvents events, boolean sideBySide) {
+        Map<Integer, ToolOutcome> out = new java.util.LinkedHashMap<>();
+        if (reads.size() < 2 || !sideBySide) {
+            for (Job job : reads) {
+                events.tool(job.name(), humanise(job.name()));
+                out.put(job.slot(), execute(job, user, context));
+            }
+            return out;
+        }
+        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            Map<Integer, Future<ToolOutcome>> futures = new java.util.LinkedHashMap<>();
+            for (Job job : reads) {
+                events.tool(job.name(), humanise(job.name()));
+                futures.put(job.slot(), pool.submit(() -> execute(job, user, context)));
+            }
+            for (Map.Entry<Integer, Future<ToolOutcome>> e : futures.entrySet()) {
+                try {
+                    out.put(e.getKey(), e.getValue().get());
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    out.put(e.getKey(), ToolOutcome.failure(503, "That lookup was interrupted. Tell the person to try again."));
+                } catch (ExecutionException ee) {
+                    out.put(e.getKey(), ToolOutcome.failure(500, "That lookup failed unexpectedly. Tell the person to try again."));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Records what a finished tool did and puts its answer in the slot the model will read it from. */
+    private void finish(Job job, ToolOutcome outcome, AuthenticatedUser user, Conversation conversation,
+                        List<Map<String, Object>> results, List<ChatResult.Step> steps, List<String> screens,
+                        List<DocInfo> documents, Map<String, Object> wholeResults, ChatEvents events) {
+        ChatResult.Step step = new ChatResult.Step(job.name(), humanise(job.name()), outcome.ok());
+        steps.add(step);
+        events.step(step);
+        if (outcome.screen() != null) {
+            screens.add(outcome.screen());
+        }
+        documents.addAll(outcome.documents());
+        if (outcome.ok() && outcome.full() != null) {
+            wholeResults.put(job.name(), outcome.full());
+        }
+        audit.record(user, conversation.id(),
+                job.spec().risk() == Risk.READ ? AuditService.TOOL_READ : AuditService.ACTION_EXECUTED, job.name(), job.args(),
+                outcome.ok() ? "ok" : "status " + outcome.status());
+        results.set(job.slot(), toolResult(job.useId(), guard(outcome.text(), user, conversation.id(), job.name()), !outcome.ok()));
+    }
+
+    /**
+     * Shortens the answers of lookups from earlier questions in the chat before it is sent to the model. The newest
+     * question is always sent whole. Only what is sent changes, the saved chat keeps everything. The note tells the
+     * model to look again if it needs the rest.
+     */
+    static List<LlmMessage> trimOld(List<LlmMessage> history, int keepChars) {
+        if (keepChars <= 0) {
+            return history;
+        }
+        int newest = -1;
+        for (int i = history.size() - 1; i >= 0; i--) {
+            LlmMessage m = history.get(i);
+            if ("user".equals(m.role()) && m.content().stream().anyMatch(b -> "text".equals(b.get("type")))) {
+                newest = i;
+                break;
+            }
+        }
+        if (newest <= 0) {
+            return history;
+        }
+        List<LlmMessage> out = new ArrayList<>(history.size());
+        for (int i = 0; i < history.size(); i++) {
+            LlmMessage m = history.get(i);
+            if (i >= newest || !"user".equals(m.role())) {
+                out.add(m);
+                continue;
+            }
+            List<Map<String, Object>> blocks = new ArrayList<>(m.content().size());
+            boolean changed = false;
+            for (Map<String, Object> b : m.content()) {
+                if ("tool_result".equals(b.get("type")) && b.get("content") instanceof String text && text.length() > keepChars) {
+                    Map<String, Object> copy = new LinkedHashMap<>(b);
+                    copy.put("content", text.substring(0, keepChars) + "\n[" + (text.length() - keepChars)
+                            + " more characters of this earlier result were left out. Run the lookup again if you need them.]");
+                    blocks.add(copy);
+                    changed = true;
+                } else {
+                    blocks.add(b);
+                }
+            }
+            out.add(changed ? new LlmMessage(m.role(), blocks) : m);
+        }
+        return out;
     }
 
     // helpers

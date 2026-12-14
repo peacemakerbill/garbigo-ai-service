@@ -1,6 +1,5 @@
 package com.garbigo.ai.llm;
 
-import com.garbigo.ai.config.AiProperties;
 import com.garbigo.ai.exception.LlmException;
 import com.garbigo.ai.util.Json;
 import org.slf4j.Logger;
@@ -11,27 +10,32 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.io.InputStream;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /** Talks to the Anthropic Messages API with tool use. */
 public class AnthropicClient implements LlmClient {
 
     private static final Logger log = LoggerFactory.getLogger(AnthropicClient.class);
 
-    private final AiProperties.Llm config;
+    private final LlmEndpoint config;
+    private final String base;
     private final RestClient client;
     /** Set once the API refuses the temperature field, so later calls stop sending it. */
     private volatile boolean temperatureRejected;
 
-    public AnthropicClient(AiProperties.Llm config) {
+    public AnthropicClient(LlmEndpoint config) {
         this.config = config;
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory();
         factory.setReadTimeout(Duration.ofSeconds(config.timeoutSeconds()));
-        String base = config.baseUrl() == null || config.baseUrl().isBlank()
+        this.base = config.baseUrl() == null || config.baseUrl().isBlank()
                 ? "https://api.anthropic.com" : stripSlash(config.baseUrl());
         this.client = RestClient.builder().baseUrl(base).requestFactory(factory).build();
     }
@@ -48,7 +52,7 @@ public class AnthropicClient implements LlmClient {
 
     @Override
     public boolean configured() {
-        return config.configured();
+        return config.hasKey();
     }
 
     @Override
@@ -56,12 +60,7 @@ public class AnthropicClient implements LlmClient {
         return complete(system, messages, tools, config.maxTokens());
     }
 
-    @Override
-    @SuppressWarnings("unchecked")
-    public LlmResult complete(String system, List<LlmMessage> messages, List<Map<String, Object>> tools, int maxTokens) {
-        if (!configured()) {
-            throw new LlmException("The assistant is not set up yet. Ask an administrator to add the AI key.", 503);
-        }
+    private Map<String, Object> body(String system, List<LlmMessage> messages, List<Map<String, Object>> tools, int maxTokens) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", config.model());
         body.put("max_tokens", maxTokens);
@@ -84,6 +83,20 @@ public class AnthropicClient implements LlmClient {
             withCache.set(withCache.size() - 1, last);
             body.put("tools", withCache);
         }
+        return body;
+    }
+
+    private void requireKey() {
+        if (!configured()) {
+            throw new LlmException("The assistant is not set up yet. Ask an administrator to add the AI key.", 503);
+        }
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public LlmResult complete(String system, List<LlmMessage> messages, List<Map<String, Object>> tools, int maxTokens) {
+        requireKey();
+        Map<String, Object> body = body(system, messages, tools, maxTokens);
 
         String raw = send(body);
 
@@ -107,6 +120,52 @@ public class AnthropicClient implements LlmClient {
         return new LlmResult(content, stop, in, out);
     }
 
+    @Override
+    public LlmResult stream(String system, List<LlmMessage> messages, List<Map<String, Object>> tools, int maxTokens,
+                            Consumer<String> onText) {
+        requireKey();
+        Map<String, Object> body = body(system, messages, tools, maxTokens);
+        body.put("stream", true);
+        HttpRequest request = Streams.request(base + "/v1/messages", config.timeoutSeconds())
+                .header("x-api-key", config.apiKey())
+                .header("anthropic-version", "2023-06-01")
+                .header("content-type", "application/json")
+                .header("accept", "text/event-stream")
+                .POST(HttpRequest.BodyPublishers.ofString(Json.write(body)))
+                .build();
+        HttpResponse<InputStream> response = Streams.open(request);
+        int status = response.statusCode();
+        if (status / 100 != 2) {
+            String detail = Streams.drain(response.body());
+            if (status == 400 && body.containsKey("temperature") && mentionsTemperature(detail)) {
+                temperatureRejected = true;
+                log.warn("Model {} does not accept temperature. Retrying without it.", config.model());
+                return stream(system, messages, tools, maxTokens, onText);
+            }
+            log.warn("Anthropic answered {}: {}", status, shorten(detail));
+            throw new LlmException(friendly(status), status, detail);
+        }
+        AnthropicStream parts = new AnthropicStream(onText);
+        boolean stalled;
+        try {
+            stalled = SseReader.read(response.body(), config.timeoutSeconds(), parts);
+        } catch (java.io.IOException e) {
+            throw new LlmException("The assistant lost its connection to the model. Please try again.", 503, e.getMessage());
+        }
+        if (stalled || !parts.finished()) {
+            throw new LlmException("The assistant stopped answering. Please try again.", 504);
+        }
+        return parts.result();
+    }
+
+    @Override
+    public List<String> models() {
+        String raw = Streams.get(base + "/v1/models?limit=100",
+                Map.of("x-api-key", config.apiKey() == null ? "" : config.apiKey(), "anthropic-version", "2023-06-01"),
+                config.timeoutSeconds());
+        return Streams.ids(Json.map(raw));
+    }
+
     /** Posts the request. If the API refuses the temperature field it is dropped and the call is repeated once. */
     private String send(Map<String, Object> body) {
         try {
@@ -128,7 +187,7 @@ public class AnthropicClient implements LlmClient {
                 return send(body);
             }
             log.warn("Anthropic answered {}: {}", status, shorten(detail));
-            throw new LlmException(friendly(status), status);
+            throw new LlmException(friendly(status), status, detail);
         } catch (ResourceAccessException e) {
             log.warn("Anthropic could not be reached: {}", e.getClass().getSimpleName());
             throw new LlmException("The assistant could not reach its model. Please try again in a moment.", 503);

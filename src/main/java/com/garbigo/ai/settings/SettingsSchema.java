@@ -25,6 +25,8 @@ public final class SettingsSchema {
     private static final List<String> LAYOUTS = List.of("", Design.BAND, Design.PLAIN, Design.CENTERED);
     private static final List<String> TABLES = List.of("", Design.FILLED, Design.RULED, Design.GRID);
     private static final List<String> ORIENTATIONS = List.of("", "portrait", "landscape");
+    private static final List<String> PROVIDERS = List.of("auto", "anthropic", "openai", "deepseek", "grok", "custom");
+    private static final List<String> FALLBACKS = List.of("none", "anthropic", "openai", "deepseek", "grok", "custom");
     private static final List<String> TEMPLATES = List.of("letter", "document", "report", "notice");
 
     public static final List<SettingField> USER = List.of(
@@ -67,6 +69,17 @@ public final class SettingsSchema {
             SettingField.baseline("model.maxMessageChars", "Model", "Longest message", "Longest message a person may send, in characters.", 200, 8000),
             SettingField.choice("model.answerStyle", "Model", "Answer style", "The default length of the assistant's replies.", "balanced", List.of("concise", "balanced", "detailed")),
             SettingField.text("model.promptAddendum", "Model", "House rules", "Extra instructions added to every chat, for example how to address customers. They can never override safety rules.", "", 1500),
+            SettingField.choice("model.provider", "Model", "AI provider", "Who answers. Auto follows AI_PROVIDER. The keys are kept in the environment, never here. The Model provider tab shows which are ready.", "auto", PROVIDERS),
+            SettingField.choice("model.fallbackProvider", "Model", "Fallback provider", "Used when the main one is busy, down or refuses its key, so people still get an answer. None switches the fallback off.", "none", FALLBACKS),
+            SettingField.text("model.anthropicModel", "Model", "Claude model", "Empty uses the default. claude-haiku-4-5 is the quickest.", "", 80),
+            SettingField.text("model.openaiModel", "Model", "OpenAI model", "Empty uses the default. Pick a name from the live list on the Model provider tab.", "", 80),
+            SettingField.text("model.deepseekModel", "Model", "DeepSeek model", "Empty uses the default.", "", 80),
+            SettingField.text("model.grokModel", "Model", "Grok model", "Empty uses the default.", "", 80),
+            SettingField.text("model.customModel", "Model", "Custom endpoint model", "The model name the custom endpoint expects.", "", 80),
+            // speed
+            SettingField.bool("speed.streaming", "Speed", "Show answers as they are written", "Words appear as the model writes them, so the first words come in a second or two instead of after the whole answer.", true),
+            SettingField.bool("speed.parallelTools", "Speed", "Look things up side by side", "When the assistant needs several lookups for one question it runs them at the same time.", true),
+            SettingField.integer("speed.oldResultChars", "Speed", "Shorten old lookup results to (characters)", "Results of earlier questions are trimmed when the chat is sent to the model. Smaller means faster and cheaper. The newest question is always sent in full.", 1500, 200, 12000),
             // access
             SettingField.list("access.disabledRoles", "Access", "Roles without the assistant", "People in these roles cannot use the assistant at all.", List.of(), ROLES),
             SettingField.tools("access.disabledTools", "Access", "Tools switched off", "The assistant will not use these tools for anyone."),

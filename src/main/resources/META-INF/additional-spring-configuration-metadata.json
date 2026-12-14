@@ -82,8 +82,38 @@
     {
       "name": "garbigo.ai.llm.timeout-seconds",
       "type": "java.lang.Integer",
-      "description": "Seconds to wait for the model before giving up on one call. Set with AI_TIMEOUT_SECONDS.",
+      "description": "Seconds to wait for the model before giving up on one call, and the longest a streamed answer may go quiet. Set with AI_TIMEOUT_SECONDS.",
       "defaultValue": 60
+    },
+    {
+      "name": "garbigo.ai.providers.anthropic-key",
+      "type": "java.lang.String",
+      "description": "Key for Anthropic Claude when an administrator switches to it. Set with ANTHROPIC_API_KEY. Never commit it."
+    },
+    {
+      "name": "garbigo.ai.providers.openai-key",
+      "type": "java.lang.String",
+      "description": "Key for OpenAI. Set with OPENAI_API_KEY. Never commit it."
+    },
+    {
+      "name": "garbigo.ai.providers.deepseek-key",
+      "type": "java.lang.String",
+      "description": "Key for DeepSeek. Set with DEEPSEEK_API_KEY. Never commit it."
+    },
+    {
+      "name": "garbigo.ai.providers.grok-key",
+      "type": "java.lang.String",
+      "description": "Key for xAI Grok. Set with XAI_API_KEY (GROK_API_KEY also works). Never commit it."
+    },
+    {
+      "name": "garbigo.ai.providers.custom-base-url",
+      "type": "java.lang.String",
+      "description": "Address of an OpenAI compatible server for the Custom provider, for example http://localhost:11434/v1. Set with CUSTOM_BASE_URL."
+    },
+    {
+      "name": "garbigo.ai.providers.custom-key",
+      "type": "java.lang.String",
+      "description": "Key for the Custom provider, empty for a local server. Set with CUSTOM_API_KEY. Never commit it."
     },
     {
       "name": "garbigo.ai.services.auth-url",

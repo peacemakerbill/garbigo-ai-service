@@ -1,21 +1,16 @@
 package com.garbigo.ai.config;
 
-import com.garbigo.ai.llm.AnthropicClient;
-import com.garbigo.ai.llm.LlmClient;
-import com.garbigo.ai.llm.OpenAiCompatibleClient;
+import com.garbigo.ai.llm.LlmRouter;
+import com.garbigo.ai.settings.SettingsService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class LlmConfig {
 
+    /** The only LlmClient. It picks the provider for every call from the administrator's settings, see LlmRouter. */
     @Bean
-    LlmClient llmClient(AiProperties props) {
-        String provider = props.llm().provider() == null ? "anthropic" : props.llm().provider().trim().toLowerCase();
-        return switch (provider) {
-            case "openai", "openai-compatible", "gemini", "groq", "ollama", "openrouter" ->
-                    new OpenAiCompatibleClient(props.llm());
-            default -> new AnthropicClient(props.llm());
-        };
+    LlmRouter llmRouter(AiProperties props, SettingsService settings) {
+        return new LlmRouter(props, settings);
     }
 }

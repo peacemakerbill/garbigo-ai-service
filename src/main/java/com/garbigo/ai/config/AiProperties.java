@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 public record AiProperties(
         @DefaultValue("true") boolean enabled,
         @DefaultValue Llm llm,
+        @DefaultValue Providers providers,
         @DefaultValue Services services,
         @DefaultValue Limits limits,
         @DefaultValue Security security,
@@ -39,6 +40,19 @@ public record AiProperties(
         public boolean sendsTemperature() {
             return temperature != null && temperature >= 0 && !temperature.isNaN();
         }
+    }
+
+    /**
+     * Keys and addresses for the providers an administrator can switch between. The keys live in the environment
+     * only. The settings screen shows which ones are present, never their values.
+     */
+    public record Providers(
+            @DefaultValue("") String anthropicKey,
+            @DefaultValue("") String openaiKey,
+            @DefaultValue("") String deepseekKey,
+            @DefaultValue("") String grokKey,
+            @DefaultValue("") String customBaseUrl,
+            @DefaultValue("") String customKey) {
     }
 
     public record Services(

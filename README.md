@@ -248,7 +248,7 @@ live in the service's own MongoDB database. No wallet, user or pickup data is co
 2. **Safety gate.** Length and rate limits are checked. A new message closes any older card still waiting, so nothing runs later by surprise.
 3. **Ask the model** with your chat so far, your role and *only* the tools your role may use.
 4. **Which tool?** The model picks tools, or none.
-5. **Reads run at once** with your token, and the result goes back to the model. **Changes stop here:** the exact arguments are saved, and a card is shown.
+5. **Reads run at once, side by side,** with your token, and the result goes back to the model. **Changes stop here:** the exact arguments are saved, and a card is shown.
 6. **You press Confirm.** The saved action runs once, as saved.
 7. **Reply** in plain words, plus the screens the app can open.
 
@@ -358,8 +358,8 @@ colours follow the person's document design, and dark mode is supported.
 * Both screens are drawn by the app from the field list the service returns, so a new setting appears in the app
   without an app update.
 * **The environment still wins.** Values from `.env` are the starting point, and a hard switch such as `AI_ENABLED=false`
-  or `AI_MONEY_TOOLS_ENABLED=false` cannot be turned back on from the settings screen. The model and its key are not
-  changed at runtime.
+  or `AI_MONEY_TOOLS_ENABLED=false` cannot be turned back on from the settings screen. Keys are never changed at
+  runtime. The provider and the model name can be switched from the settings screen.
 
 ## Security
 
@@ -421,6 +421,8 @@ All routes under `/ai` need `Authorization: Bearer <token>` from auth-service. W
 | `POST` | `/ai/chat` | `{conversationId?, message}`. Returns the reply, any change waiting for a yes, the tools used, and screens to open |
 | `POST` | `/ai/actions/{id}/confirm` | `{acknowledged}`. Runs a waiting change. Money needs `acknowledged: true` |
 | `POST` | `/ai/actions/{id}/cancel` | Drops a waiting change |
+| `POST` | `/ai/chat/stream` | Same body as `/ai/chat`. The answer arrives as server sent events: `delta` (more words), `reset`, `tool`, `step`, then `done` with the full result, or `error` |
+| `POST` | `/ai/actions/{id}/confirm/stream`, `/ai/actions/{id}/cancel/stream` | The same, for the wrap up after a decision |
 | `GET` | `/ai/conversations` | My chats |
 | `GET` | `/ai/conversations/{id}` | One chat, with any change still waiting |
 | `DELETE` | `/ai/conversations/{id}` | Delete a chat |
@@ -442,6 +444,9 @@ All routes under `/ai` need `Authorization: Bearer <token>` from auth-service. W
 | `GET` | `/ai/admin/tools` | Administrators only. Every tool, for the access settings |
 | `GET` | `/ai/admin/mail` | Administrators only. Is the mail account set up (never shows the password) |
 | `POST` | `/ai/admin/mail/test` | Administrators only. `{to?}`. Sends a test email |
+| `GET` | `/ai/admin/llm` | Administrators only. The providers, which are ready (never the keys), which is in use |
+| `POST` | `/ai/admin/llm/test` | Administrators only. `{provider, model?}`. Sends one short message and reports the time to the first words |
+| `GET` | `/ai/admin/llm/models` | Administrators only. `?provider=`. The model names that provider lists right now |
 | `GET` | `/ai/admin/emails` | Administrators only. The email log |
 | `GET` | `/ai/admin/audit` | Administrators only. `?event=&userId=&limit=` |
 | `GET` | `/ai/admin/summary` | Administrators only. Recent event counts |
@@ -491,8 +496,10 @@ Everything is an environment variable (or a line in `.env`). The template is [`.
 | `SERVER_PORT` | `8085` | Port. `PORT` is used when this is not set (Render, Heroku and Railway pass it) |
 | `MONGODB_URI` | `mongodb://localhost:27017/garbigo_ai` | The service's own database |
 | `JWT_SECRET` | none, required | The Base64 secret auth-service signs with |
-| `AI_PROVIDER` | `anthropic` | `anthropic`, or `openai` for any OpenAI compatible endpoint |
-| `AI_API_KEY` | none | Provider key (`ANTHROPIC_API_KEY` also works) |
+| `AI_PROVIDER` | `anthropic` | Who answers at first: `anthropic`, `openai`, `deepseek`, `grok`, or `openai-compatible`. An administrator can switch later on the settings screen |
+| `AI_API_KEY` | none | Key for the provider named in `AI_PROVIDER` (`ANTHROPIC_API_KEY` also works) |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, `XAI_API_KEY` | none | Keys for the providers an administrator may switch to. Read from the environment only |
+| `CUSTOM_BASE_URL`, `CUSTOM_API_KEY` | none | An OpenAI compatible server of your own for the Custom provider |
 | `AI_MODEL` | `claude-sonnet-5-5` | Model name. If the provider rejects it, set the exact name it lists |
 | `AI_BASE_URL` | provider default | Needed for Gemini, Groq, OpenRouter and Ollama |
 | `AUTH_SERVICE_URL` | `http://localhost:8080` | auth-service |
@@ -528,8 +535,20 @@ More dials (`AI_MAX_TOKENS`, `AI_TIMEOUT_SECONDS`, `AI_HISTORY_MESSAGES`, `AI_MA
 ### Choosing the model
 
 * **Anthropic (default):** set `AI_API_KEY`, optionally `AI_MODEL`.
-* **Any OpenAI compatible endpoint:** set `AI_PROVIDER=openai`, `AI_BASE_URL`, `AI_API_KEY` and `AI_MODEL`.
-  This covers OpenAI, Gemini, Groq, OpenRouter and a local Ollama. **The model must support tool calling.**
+* **Any single provider from the environment:** set `AI_PROVIDER` to `openai`, `deepseek` or `grok`, with `AI_API_KEY` and `AI_MODEL`. For Gemini, Groq, OpenRouter or a local Ollama set `AI_PROVIDER=openai-compatible`, `AI_BASE_URL`, `AI_API_KEY` and `AI_MODEL`. **The model must support tool calling.**
+* **Switching at runtime:** put the keys of every provider you may want in the environment (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, `XAI_API_KEY`, and `CUSTOM_BASE_URL` for your own server). An administrator then opens the **Model provider** screen in the app, sees which providers are ready, presses **Test** to check one (it reports how long the first words took), and presses **Use this provider**. The change applies within seconds, with no restart. The key itself is never stored in the database and never leaves the service.
+* **Model names** change often, so each provider has a model field in the settings. Empty uses the default listed on the screen. The screen can also fetch the provider's live model list, so a name picked there is one that exists.
+* **Fallback:** an administrator can name a second provider. If the main one is busy, down, or refuses its key, the call is repeated on the fallback. Once the first words of an answer have been shown the answer is never switched, so a reply is never a mix of two models.
+* **Model fields the provider refuses** (`temperature`, `max_tokens` against `max_completion_tokens`, `stream_options`) are dropped or swapped automatically and remembered.
+
+### Speed
+
+* **Streaming.** The app calls `/ai/chat/stream` and shows the words as the model writes them, so the first words appear in a second or two instead of after the whole answer. Plain `/ai/chat` still works and the app falls back to it.
+* **Lookups side by side.** When the model needs several lookups for one question they run at the same time, then anything that writes runs in order.
+* **Shorter history.** Answers of lookups from earlier questions are shortened when the chat is sent to the model. The newest question is sent in full and the saved chat is untouched.
+* **Caching.** Anthropic prompt caching is on. OpenAI, DeepSeek and xAI cache a repeated prompt start by themselves, and the tool list and system prompt are sent in a stable order for that reason.
+* **A faster model is the biggest lever.** Claude Haiku, GPT Luna style models and Grok non reasoning models answer far faster than flagship models. Choose one in the model fields and use **Test** to compare.
+* All three switches are in the **Speed** group of the administrator settings.
 
 <!-- deploy-kit:begin -->
 ## Deploy
@@ -648,13 +667,14 @@ garbigo-ai-service
         ├── settings         personal and administrator settings, with the schema the app draws screens from
         ├── constant         Roles
         ├── controller       ChatController, DocumentController, SettingsController, AdminSettingsController,
-        │                    AdminAiController, HealthController, ConsoleController
+        │                    AdminAiController, AdminLlmController, ChatStream, HealthController, ConsoleController
         ├── dto              ChatRequest, DecisionRequest, ChatResult, StatusResponse, ToolInfo,
         │                    ConversationSummary, ConversationDetail
         ├── enums            Risk, Target, ActionStatus
         ├── exception        ApiException, ApiExceptionHandler, LlmException, SessionRejectedException,
         │                    LimitExceededException, InvalidArgumentsException
-        ├── llm              LlmClient, AnthropicClient, OpenAiCompatibleClient
+        ├── llm              LlmClient, LlmRouter, Providers, LlmEndpoint, AnthropicClient, OpenAiCompatibleClient,
+        │                    the stream readers (SseReader, AnthropicStream, OpenAiStream)
         ├── model            Conversation, StoredMessage, PendingAction, AuditEntry
         ├── repository       ConversationRepository, MessageRepository, PendingActionRepository, AuditRepository
         ├── security         JwtAuthFilter, JwtService, UserDirectory, AuthenticatedUser
@@ -675,7 +695,7 @@ garbigo-ai-service
 | `exception` | One place for every error and the handler that turns them into short JSON. |
 | `security` | Token checks, the live session check, and the signed in person. |
 | `tools` | The catalog of abilities and the code that validates and runs them. |
-| `llm` | One interface, two providers. |
+| `llm` | One interface. The router picks Anthropic or an OpenAI style provider (OpenAI, DeepSeek, Grok, custom) from the settings on every call. |
 
 ## Adding a tool
 
@@ -758,8 +778,11 @@ The assistant calls the other Garbigo services over HTTP. Check the `*_SERVICE_U
 
 * Rate limit counters live in memory, which is right for one instance. Put a shared store behind `RateLimiter` before
   running several copies.
-* A role with many tools sends a long tool list with each request. Anthropic prompt caching keeps that cheap. Other
-  providers charge for the full list, so trim with `AI_DISABLED_TOOLS` if cost matters.
+* A role with many tools sends a long tool list with each request. Anthropic prompt caching keeps that cheap. OpenAI, DeepSeek and
+  xAI cache a repeated prompt start by themselves, but the list is still billed at their cached rate, so trim with `AI_DISABLED_TOOLS` if cost matters.
+* The default model names in the provider list come from each provider's documentation at the time of writing. Providers rename models, so check one with **Test** before relying on it.
+* Streaming reaches the app word by word on mobile and desktop. A browser build of the app, or a proxy that buffers, may deliver the whole answer at the end instead. The answer is the same either way.
+* Models that think before answering (reasoning modes) may send nothing for a while before the first word, and some providers want their hidden reasoning passed back between tool steps. Prefer the non reasoning models of a provider for this assistant.
 * The service stores chats and the audit trail only. Money, accounts and pickups stay in their own services.
 * The test console and Postman collection are for development and demos. Turn the console off in production.
 * All stored amounts are USD. Wallet transfers are in USD. M-Pesa deposits are entered in KES, and withdrawals use the currency picked.

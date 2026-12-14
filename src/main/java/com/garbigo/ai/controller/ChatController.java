@@ -14,6 +14,7 @@ import com.garbigo.ai.model.Conversation;
 import com.garbigo.ai.model.PendingAction;
 import com.garbigo.ai.security.AuthenticatedUser;
 import com.garbigo.ai.service.AgentService;
+import com.garbigo.ai.service.ChatEvents;
 import com.garbigo.ai.service.ConversationService;
 import com.garbigo.ai.document.DocumentService;
 import com.garbigo.ai.settings.SettingsService;
@@ -22,6 +23,7 @@ import com.garbigo.ai.service.PendingActionService;
 import com.garbigo.ai.tools.ToolRegistry;
 import com.garbigo.ai.tools.ToolSpec;
 import com.garbigo.ai.util.Suggestions;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -36,7 +38,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.function.Function;
 
 /** The assistant's API for the app: status, chat, confirmations and saved chats. Every route needs a signed in person. */
 @RestController
@@ -112,6 +116,44 @@ public class ChatController {
                                            @RequestHeader(value = "X-Client-Timezone", required = false) String timezone,
                                            @RequestBody @Validated ChatRequest request) {
         return noStore(agent.chat(user, request.conversationId(), request.message(), timezone));
+    }
+
+    /**
+     * The same as /chat, but the answer arrives as server sent events while the model writes it. See ChatStream for
+     * the events. A problem found before anything was sent still comes back as an ordinary error.
+     */
+    @PostMapping("/chat/stream")
+    public void chatStream(@AuthenticationPrincipal AuthenticatedUser user,
+                           @RequestHeader(value = "X-Client-Timezone", required = false) String timezone,
+                           @RequestBody @Validated ChatRequest request, HttpServletResponse response) throws IOException {
+        stream(response, events -> agent.chat(user, request.conversationId(), request.message(), timezone, events));
+    }
+
+    @PostMapping("/actions/{id}/confirm/stream")
+    public void confirmStream(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String id,
+                              @RequestHeader(value = "X-Client-Timezone", required = false) String timezone,
+                              @RequestBody(required = false) DecisionRequest body, HttpServletResponse response) throws IOException {
+        boolean acknowledged = body != null && body.isAcknowledged();
+        stream(response, events -> agent.decide(user, id, true, acknowledged, timezone, events));
+    }
+
+    @PostMapping("/actions/{id}/cancel/stream")
+    public void cancelStream(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String id,
+                             @RequestHeader(value = "X-Client-Timezone", required = false) String timezone,
+                             HttpServletResponse response) throws IOException {
+        stream(response, events -> agent.decide(user, id, false, false, timezone, events));
+    }
+
+    private static void stream(HttpServletResponse response, Function<ChatEvents, ChatResult> turn) throws IOException {
+        ChatStream out = new ChatStream(response);
+        try {
+            out.done(turn.apply(out));
+        } catch (RuntimeException e) {
+            if (!out.started()) {
+                throw e;
+            }
+            out.error(e);
+        }
     }
 
     @PostMapping("/actions/{id}/confirm")

@@ -36,7 +36,8 @@ garbigo:
     enabled: ${AI_ENABLED:true}
 
     llm:
-      # anthropic, or openai for any OpenAI compatible endpoint (OpenAI, Gemini, Groq, OpenRouter, Ollama).
+      # Who answers until an administrator picks another provider on the settings screen: anthropic, openai, deepseek,
+      # grok, or openai-compatible for any other OpenAI compatible endpoint (Gemini, Groq, OpenRouter, Ollama).
       provider: ${AI_PROVIDER:anthropic}
       api-key: ${AI_API_KEY:${ANTHROPIC_API_KEY:}}
       model: ${AI_MODEL:claude-sonnet-5-5}
@@ -46,6 +47,17 @@ garbigo:
       # Empty means the field is not sent. Some models (claude-sonnet-5-5) reject it. Set a number only for models that accept it.
       temperature: ${AI_TEMPERATURE:}
       timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
+
+    # Keys for the providers an administrator can switch between on the settings screen. Keys live here, in the
+    # environment, and are never stored in the database or sent to the app. A provider without a key shows as not ready.
+    providers:
+      anthropic-key: ${ANTHROPIC_API_KEY:}
+      openai-key: ${OPENAI_API_KEY:}
+      deepseek-key: ${DEEPSEEK_API_KEY:}
+      grok-key: ${XAI_API_KEY:${GROK_API_KEY:}}
+      # An OpenAI compatible server of your own: Gemini, Groq, OpenRouter or Ollama.
+      custom-base-url: ${CUSTOM_BASE_URL:}
+      custom-key: ${CUSTOM_API_KEY:}
 
     services:
       auth-url: ${AUTH_SERVICE_URL:http://localhost:8080}

@@ -1,6 +1,5 @@
 package com.garbigo.ai.llm;
 
-import com.garbigo.ai.config.AiProperties;
 import com.garbigo.ai.exception.LlmException;
 import com.garbigo.ai.util.Json;
 import org.slf4j.Logger;
@@ -11,11 +10,15 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.io.InputStream;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * Talks to any OpenAI compatible chat completions endpoint: OpenAI, Gemini, Groq, OpenRouter, Ollama. Conversations
@@ -25,21 +28,27 @@ public class OpenAiCompatibleClient implements LlmClient {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAiCompatibleClient.class);
 
-    private final AiProperties.Llm config;
+    private final LlmEndpoint config;
+    private final String base;
     private final RestClient client;
+    /** OpenAI wants max_completion_tokens, the others max_tokens. Corrected for good if a server says otherwise. */
+    private volatile String tokenParam;
+    private volatile boolean temperatureRejected;
+    private volatile boolean usageOptionRejected;
 
-    public OpenAiCompatibleClient(AiProperties.Llm config) {
+    public OpenAiCompatibleClient(LlmEndpoint config) {
         this.config = config;
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory();
         factory.setReadTimeout(Duration.ofSeconds(config.timeoutSeconds()));
-        String base = config.baseUrl() == null || config.baseUrl().isBlank()
+        this.base = config.baseUrl() == null || config.baseUrl().isBlank()
                 ? "https://api.openai.com/v1" : AnthropicClient.stripSlash(config.baseUrl());
         this.client = RestClient.builder().baseUrl(base).requestFactory(factory).build();
+        this.tokenParam = Providers.OPENAI.equals(config.id()) ? "max_completion_tokens" : "max_tokens";
     }
 
     @Override
     public String provider() {
-        return "openai-compatible";
+        return config.id();
     }
 
     @Override
@@ -49,8 +58,11 @@ public class OpenAiCompatibleClient implements LlmClient {
 
     @Override
     public boolean configured() {
-        // A local Ollama needs no key, so a custom base URL counts as configured.
-        return config.configured() || (config.baseUrl() != null && !config.baseUrl().isBlank());
+        // A local Ollama needs no key, so a custom endpoint counts as configured with just its address.
+        if (Providers.CUSTOM.equals(config.id())) {
+            return config.baseUrl() != null && !config.baseUrl().isBlank();
+        }
+        return config.hasKey();
     }
 
     @Override
@@ -58,11 +70,7 @@ public class OpenAiCompatibleClient implements LlmClient {
         return complete(system, messages, tools, config.maxTokens());
     }
 
-    @Override
-    public LlmResult complete(String system, List<LlmMessage> messages, List<Map<String, Object>> tools, int maxTokens) {
-        if (!configured()) {
-            throw new LlmException("The assistant is not set up yet. Ask an administrator to add the AI key.", 503);
-        }
+    private Map<String, Object> body(String system, List<LlmMessage> messages, List<Map<String, Object>> tools, int maxTokens) {
         List<Map<String, Object>> wire = new ArrayList<>();
         wire.add(Map.of("role", "system", "content", system));
         for (LlmMessage m : messages) {
@@ -76,8 +84,8 @@ public class OpenAiCompatibleClient implements LlmClient {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", config.model());
         body.put("messages", wire);
-        body.put("max_tokens", maxTokens);
-        if (config.sendsTemperature()) {
+        body.put(tokenParam, maxTokens);
+        if (config.sendsTemperature() && !temperatureRejected) {
             body.put("temperature", config.temperature());
         }
         if (tools != null && !tools.isEmpty()) {
@@ -90,22 +98,53 @@ public class OpenAiCompatibleClient implements LlmClient {
             }
             body.put("tools", defs);
         }
+        return body;
+    }
 
-        String raw;
-        try {
-            var request = client.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON);
-            if (config.configured()) {
-                request = request.header("Authorization", "Bearer " + config.apiKey());
-            }
-            raw = request.body(Json.write(body)).retrieve().body(String.class);
-        } catch (RestClientResponseException e) {
-            int status = e.getStatusCode().value();
-            log.warn("Model endpoint answered {}: {}", status, AnthropicClient.shorten(e.getResponseBodyAsString()));
-            throw new LlmException(AnthropicClient.friendly(status), status);
-        } catch (ResourceAccessException e) {
-            log.warn("Model endpoint could not be reached: {}", e.getClass().getSimpleName());
-            throw new LlmException("The assistant could not reach its model. Please try again in a moment.", 503);
+    private void requireReady() {
+        if (!configured()) {
+            throw new LlmException("The assistant is not set up yet. Ask an administrator to add the AI key.", 503);
         }
+    }
+
+    /**
+     * Fixes the request when a server names the field it dislikes. Servers differ here: the newest OpenAI models want
+     * max_completion_tokens, some refuse temperature, some do not know stream_options. Learned once, kept for good.
+     *
+     * @return true when the body was changed and the call is worth repeating
+     */
+    boolean adjust(Map<String, Object> body, String detail) {
+        String text = detail == null ? "" : detail.toLowerCase(java.util.Locale.ROOT);
+        if (body.containsKey("temperature") && text.contains("temperature")) {
+            temperatureRejected = true;
+            body.remove("temperature");
+            return true;
+        }
+        if (body.containsKey("stream_options") && text.contains("stream_options")) {
+            usageOptionRejected = true;
+            body.remove("stream_options");
+            return true;
+        }
+        boolean refusal = text.contains("unsupported") || text.contains("not supported") || text.contains("unrecognized")
+                || text.contains("unknown parameter") || text.contains("unexpected");
+        if (body.containsKey("max_tokens") && text.contains("max_tokens") && (refusal || text.contains("max_completion_tokens"))) {
+            tokenParam = "max_completion_tokens";
+            body.put("max_completion_tokens", body.remove("max_tokens"));
+            return true;
+        }
+        if (body.containsKey("max_completion_tokens") && text.contains("max_completion_tokens") && refusal) {
+            tokenParam = "max_tokens";
+            body.put("max_tokens", body.remove("max_completion_tokens"));
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public LlmResult complete(String system, List<LlmMessage> messages, List<Map<String, Object>> tools, int maxTokens) {
+        requireReady();
+        Map<String, Object> body = body(system, messages, tools, maxTokens);
+        String raw = post(body, 0);
 
         Map<String, Object> answer = Json.map(raw);
         List<Map<String, Object>> content = new ArrayList<>();
@@ -142,6 +181,83 @@ public class OpenAiCompatibleClient implements LlmClient {
             out = AnthropicClient.number(usage.get("completion_tokens"));
         }
         return new LlmResult(content, stop, in, out);
+    }
+
+    private String post(Map<String, Object> body, int attempt) {
+        try {
+            var request = client.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON);
+            if (config.hasKey()) {
+                request = request.header("Authorization", "Bearer " + config.apiKey());
+            }
+            return request.body(Json.write(body)).retrieve().body(String.class);
+        } catch (RestClientResponseException e) {
+            int status = e.getStatusCode().value();
+            String detail = e.getResponseBodyAsString();
+            if (status == 400 && attempt < 3 && adjust(body, detail)) {
+                log.info("Model endpoint {} refused a field, repeating the call without it: {}", config.id(),
+                        AnthropicClient.shorten(detail));
+                return post(body, attempt + 1);
+            }
+            log.warn("Model endpoint {} answered {}: {}", config.id(), status, AnthropicClient.shorten(detail));
+            throw new LlmException(AnthropicClient.friendly(status), status, detail);
+        } catch (ResourceAccessException e) {
+            log.warn("Model endpoint {} could not be reached: {}", config.id(), e.getClass().getSimpleName());
+            throw new LlmException("The assistant could not reach its model. Please try again in a moment.", 503,
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    @Override
+    public LlmResult stream(String system, List<LlmMessage> messages, List<Map<String, Object>> tools, int maxTokens,
+                            Consumer<String> onText) {
+        requireReady();
+        Map<String, Object> body = body(system, messages, tools, maxTokens);
+        body.put("stream", true);
+        if (!usageOptionRejected) {
+            body.put("stream_options", Map.of("include_usage", true));
+        }
+        for (int attempt = 0; ; attempt++) {
+            HttpRequest.Builder request = Streams.request(base + "/chat/completions", config.timeoutSeconds())
+                    .header("content-type", "application/json")
+                    .header("accept", "text/event-stream");
+            if (config.hasKey()) {
+                request.header("Authorization", "Bearer " + config.apiKey());
+            }
+            HttpResponse<InputStream> response = Streams.open(
+                    request.POST(HttpRequest.BodyPublishers.ofString(Json.write(body))).build());
+            int status = response.statusCode();
+            if (status / 100 == 2) {
+                OpenAiStream parts = new OpenAiStream(onText);
+                boolean stalled;
+                try {
+                    stalled = SseReader.read(response.body(), config.timeoutSeconds(), parts);
+                } catch (java.io.IOException e) {
+                    throw new LlmException("The assistant lost its connection to the model. Please try again.", 503, e.getMessage());
+                }
+                if (stalled || !parts.finished()) {
+                    throw new LlmException("The assistant stopped answering. Please try again.", 504);
+                }
+                return parts.result();
+            }
+            String detail = Streams.drain(response.body());
+            if (status == 400 && attempt < 3 && adjust(body, detail)) {
+                log.info("Model endpoint {} refused a field, repeating the call without it: {}", config.id(),
+                        AnthropicClient.shorten(detail));
+                continue;
+            }
+            log.warn("Model endpoint {} answered {}: {}", config.id(), status, AnthropicClient.shorten(detail));
+            throw new LlmException(AnthropicClient.friendly(status), status, detail);
+        }
+    }
+
+    @Override
+    public List<String> models() {
+        Map<String, String> headers = new LinkedHashMap<>();
+        if (config.hasKey()) {
+            headers.put("Authorization", "Bearer " + config.apiKey());
+        }
+        List<String> all = Streams.ids(Json.map(Streams.get(base + "/models", headers, config.timeoutSeconds())));
+        return all.stream().filter(Streams::chatModel).toList();
     }
 
     /**
