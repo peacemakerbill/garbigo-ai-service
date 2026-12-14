@@ -37,11 +37,7 @@ final class HtmlRenderer {
     }
 
     private String stack() {
-        return switch (d.font()) {
-            case "serif" -> "Georgia, 'Times New Roman', serif";
-            case "mono" -> "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
-            default -> "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-        };
+        return Typefaces.of(d.font()).css();
     }
 
     private static String c(int rgb) {

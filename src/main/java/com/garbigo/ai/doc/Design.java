@@ -54,13 +54,9 @@ public record Design(
         return luminance(accent) > 0.55 ? 0x16181D : 0xFFFFFF;
     }
 
-    /** The font index of the body face: 0 sans, 2 serif, 4 mono. Add one for bold. */
+    /** The standard face drawn in PDF and pictures: 0 sans, 2 serif, 4 mono. Add one for bold. Word, Excel, web pages and emails show the real typeface. */
     public int fontBase() {
-        return switch (font) {
-            case "serif" -> 2;
-            case "mono" -> 4;
-            default -> 0;
-        };
+        return Typefaces.base(font);
     }
 
     public Design with(Map<String, Object> over) {
@@ -74,7 +70,7 @@ public record Design(
         }
         String newLayout = pick(over.get("layout"), layout, BAND, PLAIN, CENTERED);
         String newLook = pick(over.get("tableLook"), tableLook, FILLED, RULED, GRID);
-        String newFont = pick(over.get("font"), font, "sans", "serif", "mono");
+        String newFont = over.get("font") instanceof String f && Typefaces.known(f) ? Typefaces.of(f).id() : font;
         String newOrientation = pick(over.get("orientation"), orientation, "portrait", "landscape");
         boolean newZebra = over.get("zebra") instanceof Boolean b ? b : zebra;
         boolean newCover = over.get("cover") instanceof Boolean b ? b : cover;

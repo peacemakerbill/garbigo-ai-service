@@ -4,6 +4,7 @@ import com.garbigo.ai.constant.Roles;
 import com.garbigo.ai.doc.Design;
 import com.garbigo.ai.doc.DocFormat;
 import com.garbigo.ai.doc.Designs;
+import com.garbigo.ai.doc.Typefaces;
 import com.garbigo.ai.exception.ApiException;
 
 import java.util.ArrayList;
@@ -21,7 +22,7 @@ public final class SettingsSchema {
     private static final List<String> ROLES = new ArrayList<>(new TreeSet<>(Roles.ALL));
     private static final List<String> THEMES = Designs.presets().stream().map(Designs.Preset::id).toList();
     private static final List<String> FORMATS = java.util.Arrays.stream(DocFormat.values()).map(DocFormat::ext).toList();
-    private static final List<String> FONTS = List.of("", "sans", "serif", "mono");
+    private static final List<String> FONTS = fonts();
     private static final List<String> LAYOUTS = List.of("", Design.BAND, Design.PLAIN, Design.CENTERED);
     private static final List<String> TABLES = List.of("", Design.FILLED, Design.RULED, Design.GRID);
     private static final List<String> ORIENTATIONS = List.of("", "portrait", "landscape");
@@ -33,7 +34,7 @@ public final class SettingsSchema {
             // documents
             SettingField.choice("doc.theme", "Documents", "Document style", "The look used for reports and documents unless you ask for another.", "garbigo", THEMES),
             SettingField.color("doc.accent", "Documents", "Accent colour", "Overrides the colour of the chosen style. Leave empty to keep the style's own."),
-            SettingField.choice("doc.font", "Documents", "Typeface", "Sans is modern, serif is formal, mono is technical. Empty keeps the style's own.", "", FONTS),
+            SettingField.choice("doc.font", "Documents", "Typeface", "Sans is modern, serif is formal, mono is technical, and the named ones are those fonts in Word, Excel, web pages and emails. PDF and pictures use the nearest standard face. Empty keeps the style's own.", "", FONTS),
             SettingField.choice("doc.layout", "Documents", "Title layout", "How the top of a document looks.", "", LAYOUTS),
             SettingField.choice("doc.tableLook", "Documents", "Table look", "Filled header, ruled lines or a full grid.", "", TABLES),
             SettingField.choice("doc.orientation", "Documents", "Page direction", "Portrait suits text, landscape suits wide tables.", "", ORIENTATIONS),
@@ -232,6 +233,14 @@ public final class SettingsSchema {
             }
             default -> throw ApiException.badRequest("Unsupported setting.");
         }
+    }
+
+    /** Empty (keep the style's own) followed by every typeface. */
+    private static List<String> fonts() {
+        List<String> out = new ArrayList<>();
+        out.add("");
+        out.addAll(Typefaces.ids());
+        return List.copyOf(out);
     }
 
     private static String clean(String s) {

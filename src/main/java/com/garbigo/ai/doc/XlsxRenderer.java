@@ -617,11 +617,7 @@ final class XlsxRenderer {
     // styles
 
     private String fontFace() {
-        return switch (d.font()) {
-            case "serif" -> "Times New Roman";
-            case "mono" -> "Courier New";
-            default -> "Calibri";
-        };
+        return Typefaces.of(d.font()).sheet();
     }
 
     private String font(boolean bold, int size, String color) {

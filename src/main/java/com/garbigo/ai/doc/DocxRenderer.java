@@ -108,11 +108,7 @@ final class DocxRenderer {
     }
 
     private String fontName() {
-        return switch (d.font()) {
-            case "serif" -> "Times New Roman";
-            case "mono" -> "Courier New";
-            default -> "Arial";
-        };
+        return Typefaces.of(d.font()).word();
     }
 
     private String styles() {

@@ -4,6 +4,7 @@ import static com.garbigo.ai.tools.ToolBuilder.tool;
 
 import com.garbigo.ai.constant.Roles;
 import com.garbigo.ai.doc.Designs;
+import com.garbigo.ai.doc.Typefaces;
 import com.garbigo.ai.enums.Risk;
 
 import java.util.ArrayList;
@@ -54,7 +55,7 @@ public final class AssistantTools {
                         + "download buttons, so after calling it say what you made in one or two sentences and do not paste its content. "
                         + "Always take figures from tool results or from the person, never invent them. Choose a theme that fits, or the "
                         + "person's own saved style is used. " + "Themes: " + themeList(true) + ". "
-                        + "To follow a look the person describes, set design fields: accent (a #RRGGBB colour), font (sans, serif, mono), "
+                        + "To follow a look the person describes, set design fields: accent (a #RRGGBB colour), font (" + Typefaces.forModel() + "; PDF and pictures draw the nearest of sans, serif or mono), "
                         + "layout (band, plain, centered), tableLook (filled, ruled, grid), zebra (true or false), orientation (portrait or "
                         + "landscape), cover (true for a cover page), pageNumbers, footer, brand.")
                 .roles(Roles.ALL).risk(Risk.SAFE_WRITE)

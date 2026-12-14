@@ -1,6 +1,7 @@
 package com.garbigo.ai.mail;
 
 import com.garbigo.ai.doc.Design;
+import com.garbigo.ai.doc.Typefaces;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -94,11 +95,7 @@ public final class EmailTemplates {
         v.put("accentInk", col(Design.luminance(accent) > 0.5 ? 0x14231C : 0xFFFFFF));
         v.put("band", col(band));
         v.put("onBand", col(Design.luminance(band) > 0.5 ? 0x14231C : 0xFFFFFF));
-        v.put("font", switch (d.font()) {
-            case "serif" -> "Georgia, 'Times New Roman', serif";
-            case "mono" -> "'SFMono-Regular', Consolas, 'Courier New', monospace";
-            default -> "'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-        });
+        v.put("font", Typefaces.of(d.font()).css());
         v.put("subject", c.subject());
         v.put("preheader", preheader(c));
         v.put("brand", c.brand());
