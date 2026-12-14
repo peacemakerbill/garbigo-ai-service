@@ -1,0 +1,8 @@
+{{! Who sent it and how to get help. The words "Sent with Garbigo AI" are fixed so nobody can pass an email off as personal. }}
+<tr><td class="pad" style="padding:20px 40px 26px 40px;font-family:{{font}};">
+<div style="border-top:1px solid {{rule}};padding-top:16px;font-size:12.5px;line-height:1.6;color:{{muted}};">
+{{#if logo}}<div style="margin-bottom:8px;">{{> partials/logo-small}}</div>{{/if}}
+Sent with Garbigo AI on behalf of <strong style="color:{{ink}};">{{senderName}}</strong>{{#if senderEmail}} ({{senderEmail}}){{/if}}. You can reply to this email.
+{{#if footerNote}}<br>{{footerNote}}{{/if}}
+{{#if supportEmail}}<br>Need help? {{supportEmail}}{{/if}}
+</div></td></tr>

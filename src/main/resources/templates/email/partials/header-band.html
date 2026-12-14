@@ -1,0 +1,7 @@
+{{! Coloured band for documents, reports and notices: logo, brand and kind of email, then the heading. }}
+<tr><td class="pad" style="background:{{band}};padding:30px 40px 28px 40px;font-family:{{font}};color:{{onBand}};">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+{{#if logo}}<td valign="middle" style="padding-right:12px;">{{> partials/logo-band}}</td>{{/if}}
+<td valign="middle" style="font-family:{{font}};font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:{{onBand}};">{{brand}} &nbsp;&middot;&nbsp; {{kicker}}</td>
+</tr></table>
+<div style="font-size:26px;line-height:1.25;font-weight:800;margin-top:14px;">{{headingOrSubject}}</div></td></tr>

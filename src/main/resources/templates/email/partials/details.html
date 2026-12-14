@@ -1,0 +1,9 @@
+{{! Key facts as a small table. Each line was written as "Label: value". }}
+{{#if details}}
+<tr><td class="pad" style="padding:6px 40px 10px 40px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {{rule}};border-radius:12px;background:{{tint}};">
+{{#each details}}
+<tr><td width="38%" valign="top" style="padding:11px 16px;{{#unless last}}border-bottom:1px solid {{rule}};{{/unless}}font-family:{{font}};font-size:12px;letter-spacing:.4px;text-transform:uppercase;color:{{muted}};">{{label}}</td>
+<td valign="top" style="padding:11px 16px;{{#unless last}}border-bottom:1px solid {{rule}};{{/unless}}font-family:{{font}};font-size:14.5px;font-weight:700;color:{{ink}};">{{{valueHtml}}}</td></tr>
+{{/each}}
+</table></td></tr>
+{{/if}}
