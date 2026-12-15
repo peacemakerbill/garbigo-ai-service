@@ -234,7 +234,7 @@ public class MailService {
             }
             byte[] logo = BrandLogo.png();
             if (logo != null && built.html().contains("cid:" + BrandLogo.CID)) {
-                helper.addInline(BrandLogo.CID, new ByteArrayResource(logo), "image/png");
+                InlineImage.add(helper, BrandLogo.CID, logo, "image/png");
             }
             message.addHeader("X-Garbigo-AI", "sent-on-behalf-of-user");
             sender.send(message);
