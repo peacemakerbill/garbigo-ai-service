@@ -14,7 +14,6 @@ import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.mail.MailAuthenticationException;
@@ -59,10 +58,6 @@ public class MailService {
     private final SettingsService settings;
     private final DocumentService documents;
     private final EmailLogRepository logs;
-
-    /** Where the pictures are hosted (EMAIL_ASSETS_BASE_URL). Empty means the logo is embedded in each email. */
-    @Value("${EMAIL_ASSETS_BASE_URL:}")
-    private String assetsBase = "";
 
     public MailService(AiProperties props, FallbackMailSender sender, SettingsService settings, DocumentService documents,
                        EmailLogRepository logs) {
@@ -233,14 +228,14 @@ public class MailService {
                 helper.setReplyTo(user.email().strip());
             }
             helper.setSubject(subject);
-            String hosted = InlineImage.hostedBase(assetsBase);
-            String html = hosted.isEmpty() ? built.html() : built.html().replace("cid:" + BrandLogo.CID, hosted + "/" + BrandLogo.CID + ".png");
+            String hosted = EmailPictureHost.url(BrandLogo.CID);
+            String html = hosted == null ? built.html() : built.html().replace("cid:" + BrandLogo.CID, hosted);
             helper.setText(built.text(), html);
             for (Attachment a : files) {
                 helper.addAttachment(a.name(), new ByteArrayResource(a.bytes()), a.mime());
             }
             byte[] logo = BrandLogo.png();
-            if (hosted.isEmpty() && logo != null && built.html().contains("cid:" + BrandLogo.CID)) {
+            if (hosted == null && logo != null && built.html().contains("cid:" + BrandLogo.CID)) {
                 InlineImage.add(helper, BrandLogo.CID, logo, "image/png");
             }
             message.addHeader("X-Garbigo-AI", "sent-on-behalf-of-user");
