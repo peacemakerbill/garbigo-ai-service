@@ -65,6 +65,9 @@ services:
       - MAIL_FROM=${MAIL_FROM:-}
       - AI_CONSOLE_ENABLED=${AI_CONSOLE_ENABLED:-true}
       - AI_CONSOLE_CONNECT_SRC=${AI_CONSOLE_CONNECT_SRC:-http://localhost:* http://127.0.0.1:*}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:-}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:-}
     depends_on:
       mongo:
         condition: service_healthy

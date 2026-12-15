@@ -235,6 +235,21 @@
       "type": "java.lang.String",
       "description": "Addresses, besides this service, that the test console page may call. Space separated, for example your auth service address. Set with AI_CONSOLE_CONNECT_SRC.",
       "defaultValue": "http://localhost:* http://127.0.0.1:*"
+    },
+    {
+      "name": "cloudinary.cloud-name",
+      "type": "java.lang.String",
+      "description": "Cloudinary cloud name. When set, the email pictures are hosted on Cloudinary automatically and linked from emails instead of being embedded, which keeps Gmail from showing them as attachments. Set with CLOUDINARY_CLOUD_NAME."
+    },
+    {
+      "name": "cloudinary.api-key",
+      "type": "java.lang.String",
+      "description": "Cloudinary API key. Only needed on the service that uploads the email pictures, the others find them once they are there. Set with CLOUDINARY_API_KEY."
+    },
+    {
+      "name": "cloudinary.api-secret",
+      "type": "java.lang.String",
+      "description": "Cloudinary API secret, used to sign the upload of the email pictures. Keep it out of source control. Set with CLOUDINARY_API_SECRET."
     }
   ],
   "hints": [

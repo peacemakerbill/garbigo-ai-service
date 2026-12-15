@@ -105,3 +105,10 @@ garbigo:
 logging:
   level:
     "[com.garbigo.ai]": INFO
+
+cloudinary:
+  # Hosts the email pictures so Gmail does not show them as attachments. The cloud name alone is enough to link them.
+  # The key and secret let this service upload the pictures when they are not there yet.
+  cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+  api-key: ${CLOUDINARY_API_KEY:}
+  api-secret: ${CLOUDINARY_API_SECRET:}
