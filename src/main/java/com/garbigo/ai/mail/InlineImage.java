@@ -6,16 +6,25 @@ import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.util.ByteArrayDataSource;
 import org.springframework.mail.javamail.MimeMessageHelper;
 
+import java.util.Locale;
+
 /**
- * Adds a picture to an email the way mail clients expect an embedded image: inline, with a content id and no file name.
+ * How the Garbigo logo reaches an email.
  *
- * <p>Spring's {@code addInline} gives every part the file name "inline", and Gmail lists any part that has a file name as
- * an attachment, so the inbox showed a paperclip chip called "inline" under the subject. A part without a file name is only
- * ever drawn where the HTML points at it with {@code src="cid:..."}.
+ * <p>Linked (recommended): with {@code EMAIL_ASSETS_BASE_URL} set, the HTML points at the hosted picture and nothing is
+ * attached. Gmail lists any picture that travels inside an email as an attachment chip in the inbox, even an inline one.
+ *
+ * <p>Embedded (fallback): the picture is added as an inline part with a content id and no file name.
  */
 final class InlineImage {
 
     private InlineImage() {
+    }
+
+    /** The hosted address without a trailing slash, or an empty string when linking is off or the value is not an http(s) address. */
+    static String hostedBase(String raw) {
+        String clean = raw == null ? "" : raw.strip().replaceAll("/+$", "");
+        return clean.toLowerCase(Locale.ROOT).matches("^https?://\\S+$") ? clean : "";
     }
 
     static void add(MimeMessageHelper helper, String contentId, byte[] bytes, String mime) throws MessagingException {
